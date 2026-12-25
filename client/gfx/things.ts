@@ -28,6 +28,9 @@ const MAKE: Record<Prop, (t: string) => THREE.BufferGeometry[]> = { // front tow
   clock: () => [part(cyl(0.09, 0.16, 3.2, 8), DARK, 0, 1.6), part(cyl(0.45, 0.45, 0.24, 16), DARK, 0, 3.5, 0, Math.PI / 2), part(cyl(0.38, 0.38, 0.27, 16), 0xfff0c8, 0, 3.5, 0, Math.PI / 2), part(box(0.04, 0.26, 0.3), DARK, 0, 3.6), part(box(0.2, 0.04, 0.3), DARK, 0.08, 3.5)],
   statue: () => [part(box(3, 1.2, 3), 0x59636f, 0, 0.6), part(box(2.2, 1, 2.2), 0x6a7582, 0, 1.7), part(cyl(0.5, 0.75, 2.2, 8), 0x5f8a7d, 0, 3.3), part(ball(0.36), 0x5f8a7d, 0, 4.7), part(box(0.28, 1.7, 0.28), 0x5f8a7d, 0.75, 4.6, 0, 0, 0, -0.35), part(box(0.28, 1.2, 0.28), 0x5f8a7d, -0.65, 3.6, 0, 0, 0, -0.25), part(cone(0.3, 0.7, 6), 0xf0b429, 1.05, 5.75)],
   tree: () => [part(cyl(0.12, 0.2, 2.6, 7), 0x3d2a24, 0, 1.3), part(ball(1.3, 8), 0x23543a, 0, 3.4), part(ball(0.9, 7), 0x2d6646, 0.6, 4.1, 0.2)],
+  dumpster: t => [part(box(1.7, 1.05, 1), t, 0, 0.72), part(box(1.76, 0.1, 1.08), DARK, 0, 1.3, 0, 0.1), part(box(1.74, 0.12, 1.04), DARK, 0, 0.9), part(box(1.5, 0.2, 0.8), DARK, 0, 0.12), ...[-0.9, 0.9].map(x => part(box(0.1, 0.12, 0.5), STEEL, x, 0.85))],
+  scaffold: t => [...[-1, 1].flatMap(a => [-0.35, 0.35].map(b => part(cyl(0.04, 0.04, 4.4, 6), t, a * 0.95, 2.2, b))), ...[1.5, 2.9, 4.2].map(y => part(box(2.1, 0.07, 0.8), WOOD, 0, y)), part(cyl(0.03, 0.03, 2.4, 5), t, 0, 0.8, -0.35, 0, 0, 0.9), part(cyl(0.03, 0.03, 2.4, 5), t, 0, 2.2, -0.35, 0, 0, -0.9), part(box(0.5, 0.35, 0.4), 0xb5341f, 0.5, 1.72), part(box(0.35, 0.3, 0.35), STEEL, -0.5, 3.1)],
+  laundry: t => [part(cyl(0.02, 0.02, 4.6, 4), 0xc9ced6, 0, 3, 0, 0, 0, Math.PI / 2), ...[-1.35, -0.1, 1.2].map((x, i) => part(box([1.1, 1.2, 1][i], [1.9, 2.15, 1.7][i], 0.04), i === 1 ? t : 0xd8d2c2, x, 3 - [1.9, 2.15, 1.7][i] / 2, 0))],
   vent: () => [part(box(1, 0.03, 0.7), DARK, 0, 0.02), ...[-0.3, 0, 0.3].map(x => part(box(0.08, 0.04, 0.6), STEEL, x, 0.03))],
 };
 export class Things {

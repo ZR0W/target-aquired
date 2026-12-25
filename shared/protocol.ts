@@ -2,7 +2,7 @@
 import { MAX_PLAYERS, UPGRADES, type ActKind, type Role, type Temper, type Upgrade } from './defs.ts';
 import type { Cmd } from './move.ts';
 
-export const PROTOCOL = 1, MAX_MESSAGE = 4096;
+export const PROTOCOL = 2, MAX_MESSAGE = 4096;
 export const CLOSE = { REPLACED: 4001, KICKED: 4002, BAD: 4003 };
 export type Phase = 'lobby' | 'loading' | 'countdown' | 'playing' | 'results';
 export interface Seat { id: number; name: string; role: Role; color: number; ready: boolean; loaded: boolean; connected: boolean; host: boolean }
@@ -14,12 +14,12 @@ export interface RunState {
   /** what has been turned over and where it lies, open hydrants, smashed shops: everything a page that just loaded has missed */
   flipped: [number, number, number][]; water: number[]; looted: number[];
 }
-export interface CarView { id: number; x: number; z: number; yaw: number; kind: 0 | 1; tint: number }
+export interface CarView { id: number; x: number; z: number; yaw: number; kind: 0 | 1 | 2; tint: number }
 export type Ev =
   | { k: 'say'; id: number; s: string } | { k: 'shot'; a: [number, number, number]; b: [number, number, number]; hit: 0 | 1 | 2; quiet: boolean }
   | { k: 'hit'; x: number; z: number } | { k: 'crash'; x: number; z: number } | { k: 'glass'; x: number; z: number } | { k: 'horn'; x: number; z: number } | { k: 'scream'; x: number; z: number } | { k: 'whistle'; x: number; z: number };
-export type Mode = 'walk' | 'zip' | 'stairs' | 'down';
-export interface Me { x: number; y: number; z: number; ack: number; hp: number; stam: number; tired: boolean; cash: number; wanted: number; chased: boolean; hidden: boolean; mode: Mode; modeLeft: number; roof: number; raid: number; reload: number; held: boolean; run: number; tire: number; sway: number; raids: boolean }
+export type Mode = 'walk' | 'zip' | 'stairs' | 'down' | 'hide';
+export interface Me { /** a policeman has them in view */ watched: boolean; /** crouching behind something */ cover: boolean; /** seconds the police keep hunting a sniper who hit the wrong person */ heat: number; x: number; y: number; z: number; ack: number; hp: number; stam: number; tired: boolean; cash: number; wanted: number; chased: boolean; hidden: boolean; mode: Mode; modeLeft: number; roof: number; raid: number; reload: number; held: boolean; run: number; tire: number; sway: number; raids: boolean }
 export interface SnapHead { t: number; me: Me; ev: Ev[]; cars: CarView[]; n: number }
 export interface EntView { id: number; x: number; y: number; z: number; yaw: number; pose: number }
 export type ServerMsg = RoomState | RunState | { t: 'welcome'; token: string; you: number } | { t: 'denied'; why: string; form: boolean } | { t: 'pong'; n: number } | { t: 'note'; text: string; bad?: boolean } | { t: 'chat'; from: string; color: number; text: string }

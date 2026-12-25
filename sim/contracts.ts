@@ -30,7 +30,7 @@ export class Contracts {
   /** a shot killed somebody */
   shot(n: Npc, by: number) {
     const g = this.g, p = g.players.get(by); if (n.id === this.target) { this.kills++; if (p) p.kills++; const pay = 50 + (g.count('cash') ? 40 : 0); for (const q of g.players.values()) q.cash += pay; g.floor = g.floor.map(f => Math.min(65, f + 5)); g.crime = g.crime.map(c => Math.min(100, c + 5)); g.addCrime(n.x, 9); g.noteAll(`Target down. That makes ${this.kills}.`); this.finish(); this.vote(); return; }
-    if (n.kind === 'civ' || n.kind === 'vendor') { g.addCrime(n.x, 10); this.fail(`That was a civilian: ${describe(n.look)}.`); } else { g.addCrime(n.x, n.kind === 'cop' ? 14 : 5); g.noteAll(n.kind === 'cop' ? 'A policeman is down. They will not like that.' : n.kind === 'guard' ? 'A bodyguard is down.' : 'One thug fewer. Not the target.'); }
+    if (n.kind === 'civ' || n.kind === 'vendor') { g.addCrime(n.x, 14); this.fail(`That was a civilian: ${describe(n.look)}.`); } else { g.addCrime(n.x, n.kind === 'cop' ? 20 : 5); g.noteAll(n.kind === 'cop' ? 'A policeman is down. They will not like that.' : n.kind === 'guard' ? 'A bodyguard is down.' : 'One thug fewer. Not the target.'); }
   }
   private finish() { this.target = 0; this.look = null; this.g.reads = new Set(); if (this.boss) this.g.boss.end(); this.g.dirty = true; }
   fail(why: string) { this.fails++; this.g.dirty = true; this.g.noteAll(`${why} Failure ${this.fails} of ${MAX_FAILS}.`, true); if (this.fails >= MAX_FAILS) this.g.over = why; }

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { City, HALF_X } from '../shared/city.ts';
-import { PROP_R } from '../shared/defs.ts';
+import { City, HALF_X, roofY } from '../shared/city.ts';
+import { PROP_R, TICK } from '../shared/defs.ts';
 import { describe, dress, lookalike } from '../shared/looks.ts';
 import { packSnap, unpackSnap, parseClient, type SnapHead } from '../shared/protocol.ts';
+import { KEY, newBody, stepBody } from '../shared/move.ts';
 import { Rng } from '../shared/rng.ts';
 
 const seeds = [1, 2, 3, 77, 4242];
@@ -36,3 +37,13 @@ test('snapshots arrive as they were sent', () => {
   assert.equal(r.ents.length, 2); r.ents.forEach((q, i) => { assert.equal(q.id, e[i].id); assert.ok(Math.abs(q.x - e[i].x) < 0.02 && Math.abs(q.y - e[i].y) < 0.01 && Math.abs(q.yaw - e[i].yaw) < 0.03); });
 });
 test('nonsense from a page is refused', () => { for (const s of ['', '[]', 'null', '{"t":"in","c":[[1,2]]}', '{"t":"fire","yaw":null,"pitch":0,"rt":1}', '{"t":"act","k":"nuke","id":1}', '{"t":"vote","n":9}']) assert.equal(parseClient(s), null); });
+
+for (const s of seeds) test(`seed ${s}: alleys join up, and heights differ`, () => {
+  const c = new City(s), alleys = c.edges.filter(e => e.lane === 1); assert.ok(alleys.length > 80, `${alleys.length} alleys`);
+  const to: number[][] = c.nodes.map(() => []); for (const e of c.edges) { to[e.a].push(e.b); to[e.b].push(e.a); } const seen = new Set([0]), todo = [0]; while (todo.length) for (const n of to[todo.pop()!]) if (!seen.has(n)) { seen.add(n); todo.push(n); } assert.equal(seen.size, c.nodes.length, 'every alley can be reached');
+  for (const e of c.edges) { const [p, q] = [c.nodes[e.a], c.nodes[e.b]]; assert.ok(c.sees(p[0], 1, p[1], q[0], 1, q[1]), 'a wall stands across a path'); }
+  const h = c.buildings.map(b => b.tiers.at(-1)!.y1).sort((a, b) => a - b), at = (k: number) => h[Math.floor(h.length * k)]; assert.ok(at(0.15) < 15 && at(0.9) > 42, `${at(0.15)} to ${at(0.9)} m`); const r = c.roofs.map(q => q.y); assert.ok(Math.min(...r) < 15 && Math.max(...r) > 30);
+});
+test('from the ledge you look straight down the wall', () => {
+  const c = new City(1); for (const r of c.roofs) { const b = newBody((r.x0 + r.x1) / 2, r.y, r.z0 + 3, r.id); for (let i = 0; i < 3 / TICK; i++) stepBody(b, { s: i, k: KEY.up, yaw: 0, pitch: 0 }, c, 'sniper', { run: 1, tire: 1 }, false); if (b.z > r.z0 + 1) continue; assert.ok(b.z - r.z0 < 0.1, 'stands on the edge'); assert.ok(Math.abs(b.y - r.y - 0.4) < 0.01); assert.equal(roofY(r, b.x, b.z), b.y); assert.ok(c.sees(b.x, b.y + 1.62, b.z, b.x, 1, r.z0 - 1), 'sees the sidewalk below'); }
+});

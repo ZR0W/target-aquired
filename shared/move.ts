@@ -1,5 +1,5 @@
 // How a player walks. The server and the page run the same steps, so your own movement feels instant and still agrees.
-import type { City } from './city.ts';
+import { roofY, type City } from './city.ts';
 import { PLAYER, TICK, type Role } from './defs.ts';
 
 export const KEY = { up: 1, down: 2, left: 4, right: 8, run: 16, crouch: 32 };
@@ -16,5 +16,5 @@ export function stepBody(b: Body, c: Cmd, city: City, role: Role, pace: Pace, he
     const up = b.roof >= 0, v = (b.crouch ? PLAYER.crouch : b.running ? (up ? PLAYER.roofRun : PLAYER.run * (role === 'ground' ? pace.run : 1)) : up ? PLAYER.roofWalk : PLAYER.walk) * TICK / l, sn = Math.sin(b.yaw), cs = Math.cos(b.yaw);
     b.x += (-sn * f + cs * s) * v; b.z += (-cs * f - sn * s) * v;
   }
-  if (b.roof >= 0) { const r = city.roofs[b.roof]; city.pushRoof(b, r, 0.35); b.y = r.y; } else { city.push(b, 0.35); b.y = 0; }
+  if (b.roof >= 0) { const r = city.roofs[b.roof]; city.pushRoof(b, r, 0.35); b.y = roofY(r, b.x, b.z); } else { city.push(b, 0.35); b.y = 0; }
 }

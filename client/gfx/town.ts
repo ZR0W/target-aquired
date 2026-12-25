@@ -1,6 +1,6 @@
 // The city as drawn: tower blocks with scattered lit windows, streets, shop fronts, signs, roofs, and the red sky over it.
 import * as THREE from 'three';
-import { AVE, AVES, City, HALF_X, HALF_Z, rim, SHOPS, ST, STREETS, TINTS, type Box } from '../../shared/city.ts';
+import { ALLEY, AVE, AVES, City, HALF_X, HALF_Z, rim, SHOPS, ST, STREETS, TINTS, type Box } from '../../shared/city.ts';
 import { Rng } from '../../shared/rng.ts';
 import { ball, box, cone, cyl, glow, merge, part, Quads, toon } from './kit.ts';
 
@@ -40,7 +40,7 @@ export class Town {
   private blocks() {
     const pos: number[] = [], nor: number[] = [], info: number[] = [], put = (b: Box, seed: number, lit: number) => { const f = (a: number[], q: number[], c: number[], d: number[], n: number[]) => { pos.push(...a, ...q, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) { nor.push(...n); info.push(seed, lit); } }, { x0, x1, y0, y1, z0, z1 } = b;
       f([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]); f([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]); f([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]); f([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]); f([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]); };
-    const c = this.city, r = new Rng(c.seed + 5); for (const b of c.buildings) for (const t of b.tiers) { put(t, b.seed % 997, 0.05 + ((b.seed % 13) / 13) * 0.12); put({ x0: t.x0 - 0.25, x1: t.x1 + 0.25, z0: t.z0 - 0.25, z1: t.z1 + 0.25, y0: t.y1 - 0.9, y1: t.y1 - 0.02 }, 0, -1); }
+    const c = this.city, r = new Rng(c.seed + 5); for (const b of c.buildings) for (const t of b.tiers) { put(t, b.seed % 997, 0.05 + ((b.seed % 13) / 13) * 0.12); const o = b.roof >= 0 ? 0.02 : 0.25; put({ x0: t.x0 - o, x1: t.x1 + o, z0: t.z0 - o, z1: t.z1 + o, y0: t.y1 - 0.9, y1: t.y1 - 0.02 }, 0, -1); }
     for (const q of c.roofs) { for (const b of rim(q)) put({ ...b, y0: b.y0 - 0.02 }, 0, -1); put(q.solids[0], 0, -1); }
     // the rest of the city, out of reach
     const far = (x0: number, x1: number, z0: number, z1: number, h: number) => { let b: Box = { x0, x1, z0, z1, y0: 0, y1: h }; const s = r.int(990); put(b, s, 0.1); for (let k = r.int(3); k > 0; k--) { const i = Math.min(b.x1 - b.x0, b.z1 - b.z0) * 0.16; b = { x0: b.x0 + i, x1: b.x1 - i, z0: b.z0 + i, z1: b.z1 - i, y0: b.y1, y1: b.y1 + r.range(10, 40) }; put(b, s, 0.1); } };
@@ -57,6 +57,7 @@ export class Town {
     for (const a of AVES) for (let i = 0; i + 1 < STREETS.length; i++) { const x0 = STREETS[i].x + ST.road, x1 = STREETS[i + 1].x - ST.road; for (let x = x0 + 6; x < x1 - 6; x += 6) top.floor(x, x + 3, a.z - 0.09, a.z + 0.09, 0.02, 0xb58f3a); for (const s of [-1, 1]) top.floor(x0, x1, a.z + s * AVE.road - 0.12, a.z + s * AVE.road + 0.12, 0.02, curb); }
     for (const s of STREETS) for (let j = 0; j + 1 < AVES.length; j++) for (const e of [-1, 1]) top.floor(s.x + e * ST.road - 0.12, s.x + e * ST.road + 0.12, AVES[j].z + AVE.road, AVES[j + 1].z - AVE.road, 0.02, curb);
     for (const p of this.city.parks) { top.floor(p.x0 + 1, p.x1 - 1, p.z0 + 1, p.z1 - 1, 0.015, 0x24402f); const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2; top.floor(cx - 2, cx + 2, p.z0, p.z1, 0.022, 0x5d6673); top.floor(p.x0, p.x1, cz - 2, cz + 2, 0.022, 0x5d6673); }
+    for (const e of this.city.edges) if (e.lane === 1) { const [p, q] = [this.city.nodes[e.a], this.city.nodes[e.b]]; if (p[1] === q[1]) top.floor(Math.min(p[0], q[0]), Math.max(p[0], q[0]), p[1] - ALLEY, p[1] + ALLEY, 0.012, 0x2a313c); else top.floor(p[0] - ALLEY, p[0] + ALLEY, Math.min(p[1], q[1]), Math.max(p[1], q[1]), 0.012, 0x2a313c); }
     add(top.mesh(glow({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), 1);
     const pools = new Quads(); for (const i of this.city.items) if (i.kind === 'lamp') pools.floor(i.x - 5, i.x + 5, i.z - 5, i.z + 5, 0.03, 0xffb45e); for (const s of this.city.shops) { const x = s.x + s.nx * 1.8, z = s.z + s.nz * 1.8, w = s.nx ? 2.6 : s.w * 0.7, d = s.nx ? s.w * 0.7 : 2.6; pools.floor(x - w, x + w, z - d, z + d, 0.03, 0x8a6a35); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const k = cv.getContext('2d')!, gr = k.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.55, 'rgba(255,255,255,.3)'); gr.addColorStop(0.6, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = gr; k.fillRect(0, 0, 64, 64);

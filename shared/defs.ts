@@ -13,16 +13,20 @@ export const TEMPER_NAME: Record<Temper, [string, string]> = {
   brave: ['Brave', 'Does not scare, will talk, and calls the police.'],
 };
 export const PLAYER_COLORS = ['#f2c14e', '#4fc3c9', '#ef6f6c', '#9bd770', '#c38df2', '#ff9f45', '#7aa7ff', '#f49ac1'];
-export type Prop = 'hydrant' | 'hotdog' | 'fruit' | 'news' | 'flowers' | 'mailbox' | 'phone' | 'bench' | 'lamp' | 'trash' | 'car' | 'barrel' | 'crates' | 'poster' | 'planter' | 'clock' | 'statue' | 'tree' | 'vent';
+export type Prop = 'hydrant' | 'hotdog' | 'fruit' | 'news' | 'flowers' | 'mailbox' | 'phone' | 'bench' | 'lamp' | 'trash' | 'car' | 'barrel' | 'crates' | 'poster' | 'planter' | 'clock' | 'statue' | 'tree' | 'vent' | 'dumpster' | 'scaffold' | 'laundry';
 /** radius a walker has to keep clear of */
-export const PROP_R: Record<Prop, number> = { hydrant: 0.3, hotdog: 0.85, fruit: 0.9, news: 0.85, flowers: 0.8, mailbox: 0.35, phone: 0.55, bench: 0.75, lamp: 0.16, trash: 0.35, car: 1.6, barrel: 0.4, crates: 0.7, poster: 0.5, planter: 0.55, clock: 0.25, statue: 1.6, tree: 0.3, vent: 0 };
+export const PROP_R: Record<Prop, number> = { hydrant: 0.3, hotdog: 0.85, fruit: 0.9, news: 0.85, flowers: 0.8, mailbox: 0.35, phone: 0.55, bench: 0.75, lamp: 0.16, trash: 0.35, car: 1.6, barrel: 0.4, crates: 0.7, poster: 0.5, planter: 0.55, clock: 0.25, statue: 1.6, tree: 0.3, vent: 0, dumpster: 0.8, scaffold: 0.5, laundry: 0 };
+/** what a person can be out of sight behind: how wide, and how tall. Under 1.9 m only somebody crouching is covered */
+export const COVER: Partial<Record<Prop, [number, number]>> = { car: [1.5, 1.4], dumpster: [1, 1.5], crates: [0.75, 1.3], news: [0.9, 2.1], hotdog: [0.85, 1.2], fruit: [0.9, 1.2], flowers: [0.8, 1.1], phone: [0.55, 2.3], poster: [0.55, 2.5], statue: [1.6, 3], planter: [0.55, 1.5], mailbox: [0.4, 1.2], barrel: [0.4, 1], scaffold: [0.8, 2.6], laundry: [2, 2.4] };
 export const STANDS: Prop[] = ['hotdog', 'fruit', 'news', 'flowers'];
-export const FLIPS: Prop[] = [...STANDS, 'trash', 'crates', 'barrel'];
-/** used by every prop with E: what it says, or nothing */
-export const PROP_USE: Partial<Record<Prop, string>> = { hotdog: 'Flip the hot dog stand', fruit: 'Flip the fruit stand', news: 'Wreck the newsstand', flowers: 'Flip the flower cart', trash: 'Kick over the trash can', crates: 'Knock over the crates', barrel: 'Tip over the fire barrel', hydrant: 'Open the hydrant', phone: 'Call the police to this corner' };
+export const FLIPS: Prop[] = [...STANDS, 'trash', 'crates', 'barrel', 'scaffold'];
+/** what can be done with a thing, or nothing */
+export const PROP_USE: Partial<Record<Prop, string>> = { hotdog: 'Flip the hot dog stand', fruit: 'Flip the fruit stand', news: 'Wreck the newsstand', flowers: 'Flip the flower cart', trash: 'Kick over the trash can', crates: 'Knock over the crates', barrel: 'Tip over the fire barrel', hydrant: 'Open the hydrant', phone: 'Call the police to this corner', dumpster: 'Hide in the dumpster', scaffold: 'Pull down the scaffold' };
 export type ActKind = 'talk' | 'shove' | 'intimidate' | 'bribe' | 'punch' | 'scene' | 'use' | 'roof';
 export const PLAYER = { walk: 2.7, run: 6.1, crouch: 1.4, roofWalk: 3.1, roofRun: 5.4, hp: 100, stam: 100, stamUse: 13, stamBack: 11, bribe: 20, copBribe: 50, eye: 1.62, reach: 2.8 };
-export const RIFLE = { reload: 2.4, zoomMin: 3, zoomMax: 14, raid: 32, scare: 62 };
+export const RIFLE = { reload: 2.4, zoomMin: 3, zoomMax: 14, raid: 32, scare: 62, /** after hitting the wrong person: how soon they come up, how long they keep looking, seconds off the clock */ badRaid: 14, heat: 75, fine: 40 };
+/** the low wall around a roof. It can be stood on */
+export const LEDGE = { h: 0.4, w: 0.28 };
 export type Upgrade = 'suppressor' | 'bolt' | 'steady' | 'fixer' | 'cash' | 'shoes' | 'coat' | 'tongue' | 'informant' | 'badge' | 'time' | 'lookout';
 export const UPGRADES: Record<Upgrade, [string, string]> = {
   suppressor: ['Suppressor', 'Shots scare a smaller crowd, and the police find the roof later.'],

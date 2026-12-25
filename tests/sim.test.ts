@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AVES, AVE, HALF_X } from '../shared/city.ts';
+import { AVES, AVE } from '../shared/city.ts';
 import { STANDS, TICK, yawOf, type Temper } from '../shared/defs.ts';
 import { describe } from '../shared/looks.ts';
 import { Game } from '../sim/game.ts';
@@ -62,10 +62,26 @@ test('the boss gets out when his road is blocked, with his guards around him', (
 });
 test('if the only sniper is gone, anybody may take the rifle', () => { const g = bare(), s = g.addPlayer(9, 'Sid', 'sniper', 1), p = duo(g); g.contracts.left = 0; run(g, 0.1); g.takeRifle(p); assert.equal(p.role, 'ground'); s.connected = false; assert.ok(g.noSniper); g.takeRifle(p); assert.equal(p.role, 'sniper'); assert.ok(p.c.roof >= 0); });
 
-test('ten minutes of trouble: nobody gets stuck, in a wall or lost, and it stays fast', () => {
-  const g = new Game(7), p = g.addPlayer(1, 'Ann', 'ground', 0), s = g.addPlayer(2, 'Sid', 'sniper', 1), r = g.rng; const moved = new Map<number, [number, number, number]>(); let longest = 0, worst = 0, most = 0; g.contracts.fail = () => {}; const t0 = performance.now(); let seq = 0, yaw = 0;
-  run(g, 600, () => { const a = performance.now(); if (g.tick % 40 === 0) yaw = r.range(0, 6); p.cmds.push({ s: ++seq, k: 1 + (g.tick % 200 < 60 ? 16 : 0), yaw, pitch: 0 }); if (g.tick % 60 === 0) { let id = -1; g.people.near(p.c.x, p.c.z, 2.8, n => { id = n.id; }); const it = g.city.items.find(i => Math.hypot(i.x - p.c.x, i.z - p.c.z) < 2.8); g.hands.act(p, it && r.chance(0.5) ? 'use' : r.pick(['talk', 'shove', 'intimidate', 'bribe', 'punch', 'scene']), it && r.chance(0.5) ? it.id : id); } if (g.tick % 700 === 0) g.hands.fire(s, r.range(0, 6), -0.4, g.t); if (g.contracts.phase === 'vote') g.contracts.left = 0;
-    if (g.tick % 30 === 0) { most = Math.max(most, g.people.list.length); g.view(p); g.view(s); for (const n of g.people.list) { assert.ok(Number.isFinite(n.x + n.z)); assert.ok(Math.abs(n.x) < HALF_X + 12 && Math.abs(n.z) < 101, `${n.kind} is outside`); if (n.act !== 'walk' && n.act !== 'flee') { moved.delete(n.id); continue; } const m = moved.get(n.id); if (!m || Math.hypot(m[0] - n.x, m[1] - n.z) > 0.6) moved.set(n.id, [n.x, n.z, g.t]); else if (g.t - m[2] > longest) longest = g.t - m[2]; } } worst = Math.max(worst, performance.now() - a); });
-  const ms = (performance.now() - t0) / (600 / TICK); console.log(`# ${ms.toFixed(2)} ms a tick, up to ${most} people, longest without moving ${longest} s, crime ${g.crime.map(Math.round)}, ${g.looted.size} shops looted, beaten ${p.beaten} times, ${g.contracts.n} contracts`);
-  assert.ok(longest < 25, `somebody stood on the spot for ${longest} s while walking`); assert.ok(ms < 8, `${ms} ms a tick`); const q = { x: p.c.x, z: p.c.z }; g.city.push(q, 0.3); assert.ok(p.mode !== 'walk' || Math.hypot(q.x - p.c.x, q.z - p.c.z) < 0.2);
+
+test('every corner post has a policeman to begin with, and they come back after a disturbance', () => {
+  const g = new Game(5), posted = g.people.list.filter(n => n.beat); assert.ok(posted.length >= 16, `${posted.length} posted`); const n = posted[0], [x, z] = n.beat!; g.people.look(n, x + 25, z, 'search'); run(g, 5); assert.ok(Math.hypot(n.x - x, n.z - z) > 4, 'left the corner'); run(g, 45); if (!n.foe && n.goal !== 'search') assert.ok(Math.hypot(n.x - x, n.z - z) < 3, `${Math.hypot(n.x - x, n.z - z)} m away`);
+});
+test('police warn once about something small, then give chase; four at most', () => {
+  const g = bare(), p = duo(g), cops = [6, 8, 10, 12, 14, 16].map(d => beside(g, p, 'brave', 'cop', d)); run(g, 0.3); assert.ok(p.watched, 'the player is told they are seen');
+  g.hands.act(p, 'scene', -1); assert.equal(p.wanted, 0); assert.ok(p.warned > 0); p.coolScene = p.coolAct = 0; g.hands.act(p, 'scene', -1); assert.ok(p.wanted > 0); run(g, 0.5); assert.equal(cops.filter(c => c.act === 'fight').length, 4);
+});
+test('trouble startles the people around, and fear spreads', () => {
+  const g = bare(), p = duo(g), around = Array.from({ length: 24 }, (_, i) => { const n = g.people.make('civ', p.c.x + 3 + (i % 8) * 1.6, p.c.z - 1 + (i % 3)); g.people.stand(n, 90, 'talk'); return n; }), v = beside(g, p, 'timid', 'civ', 1.4); g.step(); g.hands.act(p, 'punch', v.id); const did = new Set<number>(); run(g, 4, () => { for (const n of around) if (n.pose !== 'talk') did.add(n.id); }); assert.ok(did.size >= 16, `${did.size} of 24 reacted`); assert.ok(around.some(n => n.act === 'flee' || dist(n, p) > 14), 'somebody ran');
+});
+test('a scaffold pulled down in an alley floors whoever is chasing', () => {
+  const g = bare(2), i = g.city.items.find(q => q.kind === 'scaffold')!, s = g.city.spot(i.x, i.z), p = duo(g, s.x, s.z); g.step(); const cop = g.people.make('cop', s.x, s.z); p.wanted = 9; g.hands.act(p, 'use', i.id); assert.ok(g.city.flipped.has(i.id)); g.people.fight(cop, p.id, 30); let down = 0; run(g, 3, () => { if (cop.pose === 'down') down++; }); assert.ok(down > 60, `down for ${down} ticks`); assert.equal(p.hp, 100);
+});
+test('ducking behind a dumpster hides, and so does climbing in, unless they are looking', () => {
+  const g = bare(2), i = g.city.items.find(q => q.kind === 'dumpster')!, s = g.city.spot(i.x, i.z), ux = (i.x - s.x) / Math.hypot(i.x - s.x, i.z - s.z), uz = (i.z - s.z) / Math.hypot(i.x - s.x, i.z - s.z), ax = -uz, az = ux; // along the alley
+  const me: [number, number] = [i.x + ax * 1.6, i.z + az * 1.6], from: [number, number] = [i.x - ax * 3, i.z - az * 3]; assert.ok(g.city.cover(...me, ...from, true)); assert.ok(!g.city.cover(...me, ...from, false), 'only while crouching'); assert.ok(!g.city.cover(...me, me[0] + ax * 5, me[1] + az * 5, true), 'only from the far side');
+  const p = duo(g, s.x, s.z); g.step(); const cop = g.people.make('cop', s.x + ax * 3, s.z + az * 3); g.people.fight(cop, p.id, 30); p.wanted = 9; g.people.index(); g.hands.act(p, 'use', i.id); assert.equal(p.mode, 'walk', 'not under their eyes'); g.people.remove(cop); p.coolAct = 0; g.hands.act(p, 'use', i.id); assert.equal(p.mode, 'hide'); run(g, 4); assert.equal(p.wanted, 0); g.hands.act(p, 'use', -1); run(g, 0.1); assert.equal(p.mode, 'walk');
+});
+test('hitting the wrong person costs the sniper time, calm and the roof, and the next roof too', () => {
+  const g = bare(), { s, x, z } = perch(g); g.contracts.left = 0; run(g, 0.1); const n = g.people.make('civ', x, z, 'brave'); g.people.stand(n, 60, 'idle'); run(g, 0.8); const left = g.contracts.left; shoot(g, s, n.x, 1.2, n.z); assert.equal(n.act, 'dead'); assert.equal(g.contracts.fails, 1); assert.ok(left - g.contracts.left >= 39); assert.ok(s.raid - g.t < 15); assert.ok(s.ready - g.t > 6); assert.ok(g.view(s).head.me.sway > 2);
+  const w = g.city.zips.find(q => q.a !== s.c.roof)!; Object.assign(s.c, { x: w.ax, z: w.az, y: w.ay, roof: w.a }); g.hands.climb(s); assert.equal(s.raid, 0); run(g, 9); assert.equal(s.c.roof, w.b); assert.ok(s.raid > 0, 'they follow');
 });

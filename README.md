@@ -30,6 +30,8 @@ Everybody opens the address it prints, in Chrome or Edge. Talk out loud or on a 
 - **Every fourth contract is a boss** in a long white car with bodyguards on foot. He cannot be hit in the car. Block the road, by flipping a stand into it or standing in it, and he gets out to shout about it. The guards stand in the way until something draws them off.
 - **Crime** is counted for each of the four districts. It rises with every contract, shot and fight, and brings fewer civilians, more thugs, looters and police.
 - **After a shot** the street runs, and police are on that roof half a minute later. Take a zipline (yellow) or the stairs.
+- **Hitting the wrong person** costs more than the failure: 40 seconds off the clock, 7 seconds without a shot, a scope that shakes, police on your roof in 14 seconds, and for 75 seconds they follow you to every roof you flee to. Shooting a policeman or a teammate costs the same, without the failure.
+- **The ledge** around every roof can be stood on. From there you see straight down the wall.
 
 | Temperament | Talk | Shove or intimidate | Bribe | Trouble nearby |
 |---|---|---|---|---|
@@ -41,14 +43,18 @@ Everybody opens the address it prints, in Chrome or Edge. Talk out loud or on a 
 
 Bother a target too often and they bolt indoors, then come out somewhere else.
 
-**Police** are corrupt. They chase whoever they see making trouble and beat people for nothing. Get out of sight, then *walk* in a crowd. Or pay them.
+**Police** are corrupt. They stand on street corners, walk their beats and drive patrol cars, and beat people for nothing. The screen says when they can see you. For something small, such as a scene or a kicked bin, they warn you once. For a shove, a punch or a flipped stand they come running, four at a time.
+
+**Trouble** turns heads, and then people run, gawk, shout for the police or join in. Fear spreads from one to the next, which is a way to move a crowd. It also pulls policemen off their corners.
+
+**Getting away:** alleys cut through the blocks and run behind the outer ones. Crouch behind bins, crates, cars and stands. Pull down a scaffold or flip something, and whoever is after you falls over it. Climb into a dumpster while nobody is looking. Or get out of sight and *walk* in a crowd, or pay them.
 
 ## Keys
 
 | | |
 |---|---|
 | Everyone | WASD, Shift run, C crouch, M map, Enter chat, H keys, Esc menu |
-| Associate | E talk, F shove, R intimidate, G bribe, click punch, X make a scene, Q flip or use, V camera |
+| Associate | hold E (or the right mouse button) for the action wheel, flick the mouse, let go. Tap E to talk or use. Click punch, C duck, V camera |
 | Sniper | right mouse or Q scope, wheel zoom, click shoot, Shift hold breath, E zipline or stairs |
 
 ## What stays on your network

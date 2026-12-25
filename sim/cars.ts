@@ -6,12 +6,13 @@ import type { CarView } from '../shared/protocol.ts';
 import type { Game } from './game.ts';
 import { SAY } from './lines.ts';
 import type { Npc } from './people.ts';
+import type { Player } from './players.ts';
 
-export interface Car { id: number; x: number; z: number; dir: 1 | -1; v: number; top: number; kind: 0 | 1; tint: number; held: number; patient: number }
+export interface Car { id: number; x: number; z: number; dir: 1 | -1; v: number; top: number; kind: 0 | 1; tint: number; /** a patrol car, with two men in it */ cop: boolean; ready: number; halt: number; held: number; patient: number }
 const LONG = 4.6;
 export class Cars {
   list: Car[] = []; private g: Game; private next = 1; private at = 0; constructor(g: Game) { this.g = g; }
-  add(ave: number, dir: 1 | -1, kind: 0 | 1, x = -dir * (HALF_X + 7)): Car { const c: Car = { id: this.next++, x, z: AVES[ave].z + dir * AVE.drive, dir, v: kind ? 3 : 7, top: kind ? 3.1 : this.g.rng.range(6.5, 9.5), kind, tint: this.g.rng.int(6), held: 0, patient: 0 }; this.list.push(c); return c; }
+  add(ave: number, dir: 1 | -1, kind: 0 | 1, x = -dir * (HALF_X + 7)): Car { const c: Car = { id: this.next++, x, z: AVES[ave].z + dir * AVE.drive, dir, v: kind ? 3 : 7, top: kind ? 3.1 : this.g.rng.range(6.5, 9.5), kind, tint: this.g.rng.int(6), cop: !kind && this.list.filter(q => q.cop).length < 5 && this.g.rng.chance(0.45), ready: 0, halt: 0, held: 0, patient: 0 }; this.list.push(c); return c; }
   fill() { for (let a = 0; a < 3; a++) for (const d of [1, -1] as const) for (let k = 0; k < 2; k++) this.add(a, d, 0, (k - 0.5) * 420 + this.g.rng.range(-120, 120)); }
   /** what is in front, if anything: a car, a person, or something overturned */
   ahead(c: Car): 'car' | 'body' | 'thing' | '' {
@@ -20,16 +21,21 @@ export class Cars {
     for (const w of g.wrecks) if (w.until > g.t && on(w.x, w.z, 0.7)) return 'thing'; for (const p of g.players.values()) if (p.c.roof < 0 && p.mode !== 'zip' && on(p.c.x, p.c.z, 0.35)) return 'body';
     let hit = false; g.people.near(c.x + c.dir * 4, c.z, reach + 3, n => { if (n.kind !== 'guard' && on(n.x, n.z, 0.35)) hit = true; }); return hit ? 'body' : '';
   }
+  /** the nearest patrol car pulls up and its two men get out */
+  respond(x: number, z: number, p: Player | null) {
+    const g = this.g; let c: Car | null = null, d = 55; for (const q of this.list) { const e = Math.hypot(q.x - x, q.z - z); if (q.cop && q.ready < g.t && e < d && Math.abs(q.x) < HALF_X - 5) { d = e; c = q; } } if (!c) return false; const car = c as Car; car.ready = g.t + 60; car.halt = g.t + 7; g.emit({ k: 'whistle', x: car.x, z: car.z }, car.x, car.z);
+    g.later(1, () => { for (const s of [1, -1]) { const n = g.people.make('cop', car.x, car.z + s * 1.3); if (p && p.mode === 'walk' && p.wanted > 0) g.people.fight(n, p.id, 30); else g.people.look(n, x, z, 'search'); } }); return true;
+  }
   step() {
     const g = this.g, want = 12 - Math.floor((g.crime.reduce((a, b) => a + b, 0) / 400) * 8);
     if (g.t > this.at) { this.at = g.t + 2.5; const a = g.rng.int(3), d = g.rng.chance(0.5) ? 1 : -1; if (this.list.filter(c => !c.kind).length < want && !this.list.some(c => c.z === AVES[a].z + d * AVE.drive && Math.abs(c.x + d * HALF_X) < 25)) this.add(a, d, 0); }
     for (const c of [...this.list]) {
-      const f = c.kind && g.boss.stopped ? 'thing' : this.ahead(c); if (f) { c.v = Math.max(0, c.v - 14 * TICK); if (c.v === 0) c.held += TICK; } else { c.held = 0; c.v = Math.min(c.top, c.v + 3.2 * TICK); }
+      const f = (c.kind && g.boss.stopped) || c.halt > g.t ? 'thing' : this.ahead(c); if (f) { c.v = Math.max(0, c.v - 14 * TICK); if (c.v === 0) c.held += TICK; } else { c.held = 0; c.v = Math.min(c.top, c.v + 3.2 * TICK); }
       if (!c.kind && f && f !== 'car' && c.held > 3 && g.rng.chance(TICK / 4)) g.emit({ k: 'horn', x: c.x, z: c.z }, c.x, c.z); if (!c.kind && c.held > 14 && f !== 'car') { c.patient = g.t + 3; c.held = 0; } // squeezes past
       c.x += c.v * c.dir * TICK; if (c.x * c.dir > HALF_X + 7) this.list.splice(this.list.indexOf(c), 1);
     }
   }
-  view(): CarView[] { return this.list.map(c => ({ id: c.id, x: Math.round(c.x * 100) / 100, z: c.z, yaw: yawOf(c.dir, 0), kind: c.kind, tint: c.tint })); }
+  view(): CarView[] { return this.list.map(c => ({ id: c.id, x: Math.round(c.x * 100) / 100, z: c.z, yaw: yawOf(c.dir, 0), kind: c.cop ? 2 : c.kind, tint: c.tint })); }
 }
 
 export class Boss {

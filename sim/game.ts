@@ -16,6 +16,7 @@ export class Game {
   readonly city: City; readonly rng: Rng; t = 0; tick = 0; players = new Map<number, Player>(); crime: number[]; floor: number[]; stirs: Stir[] = []; upgrades: Upgrade[] = []; over = ''; dirty = true;
   looted = new Set<number>(); water = new Set<number>(); thrown = new Map<number, [number, number]>(); wrecks: { x: number; z: number; until: number }[] = []; /** descriptions nobody else may have */ reads = new Set<string>();
   people = new People(this); police = new Police(this); cars = new Cars(this); boss = new Boss(this); contracts = new Contracts(this); hands = new Players(this);
+  /** things on the ground that whoever is chasing a player falls over */ trips: { x: number; z: number; r: number; secs: number; until: number; hit: Set<number> }[] = [];
   private evs: { e: Ev; x: number; z: number; all: boolean }[] = []; private todo: { at: number; f: () => void }[] = []; notes: { to: number; text: string; bad: boolean }[] = [];
 
   constructor(seed: number, luck = seed) { this.city = new City(seed); this.rng = new Rng(luck); this.crime = [0, 1, 2, 3].map(d => this.rng.range(4, 14) + (d === 0 || d === 3 ? 12 : 0)); this.floor = this.crime.map(c => c * 0.8); this.people.fill(); this.cars.fill(); this.people.index(); }
@@ -35,7 +36,7 @@ export class Game {
   emit(e: Ev, x: number, z: number, all = false) { this.evs.push({ e, x, z, all }); }
   later(secs: number, f: () => void) { this.todo.push({ at: this.t + secs, f }); }
   addCrime(x: number, v: number) { const d = clamp(districtOf(x), 0, 3); this.crime[d] = clamp(this.crime[d] + v, 0, 100); }
-  stir(x: number, z: number, r: number, kind: StirKind, secs: number, by: number) { const s: Stir = { x, z, r, kind, until: this.t + secs, by }; if (this.stirs.length > 60) this.stirs.splice(this.stirs.findIndex(q => q.kind !== 'water'), 1); this.stirs.push(s); this.people.notice(s); this.boss.notice(x, z, kind, by); if (kind === 'shot') this.emit({ k: 'scream', x, z }, x, z); }
+  stir(x: number, z: number, r: number, kind: StirKind, secs: number, by: number) { const s: Stir = { x, z, r, kind, until: this.t + secs, by }; if (this.stirs.length > 60) this.stirs.splice(this.stirs.findIndex(q => q.kind !== 'water'), 1); this.stirs.push(s); if (kind === 'shot') this.people.alarm(8); this.people.notice(s); this.boss.notice(x, z, kind, by); if (kind === 'shot') this.emit({ k: 'scream', x, z }, x, z); }
   who(id: number): { id: number; x: number; z: number; up: boolean } | null { if (id < 100) { const p = this.players.get(id); return p ? { id, x: p.c.x, z: p.c.z, up: p.mode === 'walk' && p.c.roof < 0 } : null; } const n = this.people.byId.get(id); return n ? { id, x: n.x, z: n.z, up: n.act !== 'down' && n.act !== 'dead' } : null; }
   hurt(id: number, dmg: number, by: Npc) { const p = this.players.get(id); if (p) this.hands.hurt(p, dmg); else { const n = this.people.byId.get(id); if (n) this.people.knock(n, dmg, by.id); } }
   nearestPlayer(x: number, z: number): Player | null { let b: Player | null = null, d = 15; for (const p of this.players.values()) { const q = Math.hypot(p.c.x - x, p.c.z - z); if (p.c.roof < 0 && q < d) { d = q; b = p; } } return b; }
@@ -43,16 +44,16 @@ export class Game {
   step() {
     this.t += TICK; this.tick++; if (this.todo.length) { const now = this.todo.filter(q => q.at <= this.t); if (now.length) { this.todo = this.todo.filter(q => q.at > this.t); for (const q of now) q.f(); } }
     for (const p of this.players.values()) this.hands.step(p); this.people.step(); this.police.step(); this.cars.step(); this.boss.step(); this.contracts.step();
-    if (this.tick % 30 === 0) { for (let d = 0; d < 4; d++) this.crime[d] += clamp(this.floor[d] - this.crime[d], -0.07, 0.07); this.stirs = this.stirs.filter(s => s.until > this.t); this.wrecks = this.wrecks.filter(w => w.until > this.t); }
-    if (this.tick % 90 === 0) for (const s of this.stirs) if (s.kind !== 'shot') this.people.notice(s); // for those who come by later
+    if (this.tick % 30 === 0) { for (let d = 0; d < 4; d++) this.crime[d] += clamp(this.floor[d] - this.crime[d], -0.07, 0.07); this.stirs = this.stirs.filter(s => s.until > this.t); this.wrecks = this.wrecks.filter(w => w.until > this.t); this.trips = this.trips.filter(w => w.until > this.t); }
+    if (this.tick % 90 === 0) for (const s of this.stirs) if (s.kind !== 'shot' && s.kind !== 'panic' && s.kind !== 'chase') this.people.notice(s); // for those who come by later
   }
 
   // ---------- what a player gets to see ----------
   view(p: Player): { head: SnapHead; ents: EntView[] } {
     const c = p.c, up = p.role === 'sniper', far = up ? 1e9 : 150, ents: EntView[] = [], r2 = (v: number) => Math.round(v * 1000) / 1000;
     for (const n of this.people.list) if (Math.hypot(n.x - c.x, n.z - c.z) < far) ents.push({ id: n.id, x: n.x, y: 0, z: n.z, yaw: n.yaw, pose: POSE[n.pose] });
-    for (const q of this.players.values()) if (q !== p && q.mode !== 'stairs' && Math.hypot(q.c.x - c.x, q.c.z - c.z) < far) ents.push({ id: q.id, x: q.c.x, y: q.c.y, z: q.c.z, yaw: q.c.yaw, pose: POSE[q.pose] });
-    const me: Me = { x: r2(c.x), y: r2(c.y), z: r2(c.z), ack: p.ack, hp: Math.max(0, Math.round(p.hp)), stam: r2(c.stam), tired: c.tired, cash: p.cash, wanted: r2(Math.max(0, p.wanted / 9)), chased: p.wanted > 0, hidden: this.police.hidden(p), mode: p.mode, modeLeft: p.mode === 'walk' ? 0 : r2(p.until - this.t), roof: c.roof, raid: p.raid ? Math.ceil(p.raid - this.t) : 0, raids: p.raid > 0, reload: r2(Math.max(0, p.ready - this.t)), held: false, run: this.pace.run, tire: this.pace.tire, sway: this.has('steady') ? 0.5 : 1 };
+    for (const q of this.players.values()) if (q !== p && q.mode !== 'stairs' && q.mode !== 'hide' && Math.hypot(q.c.x - c.x, q.c.z - c.z) < far) ents.push({ id: q.id, x: q.c.x, y: q.c.y, z: q.c.z, yaw: q.c.yaw, pose: POSE[q.pose] });
+    const me: Me = { x: r2(c.x), y: r2(c.y), z: r2(c.z), ack: p.ack, hp: Math.max(0, Math.round(p.hp)), stam: r2(c.stam), tired: c.tired, cash: p.cash, wanted: r2(Math.max(0, p.wanted / 9)), chased: p.wanted > 0, hidden: this.police.hidden(p), watched: p.watched, cover: p.cover, heat: Math.ceil(Math.max(0, p.heat - this.t)), mode: p.mode, modeLeft: p.mode === 'walk' ? 0 : r2(p.until - this.t), roof: c.roof, raid: p.raid ? Math.ceil(p.raid - this.t) : 0, raids: p.raid > 0, reload: r2(Math.max(0, p.ready - this.t)), held: false, run: this.pace.run, tire: this.pace.tire, sway: (this.has('steady') ? 0.5 : 1) * (p.heat > this.t ? 2.2 : 1) };
     const ev = this.evs.filter(q => q.all || Math.hypot(q.x - c.x, q.z - c.z) < (q.e.k === 'say' ? (up ? 0 : 34) : 130)).map(q => q.e);
     return { head: { t: r2(this.t), me, ev, cars: this.cars.view(), n: 0 }, ents };
   }
