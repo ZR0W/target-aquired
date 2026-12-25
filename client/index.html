@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Target Acquired</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="gl" hidden></canvas>
+<div id="grain"></div>
+
+<div id="hud" hidden>
+  <div id="bubbles"></div>
+  <section id="card"></section>
+  <section id="score"><div><span id="phase"></span><b id="timer">0:00</b></div><div><span>Contracts</span><b id="done">0</b></div><div><span>Failures</span><b id="fails"></b></div></section>
+  <section id="place"><canvas id="mini"></canvas><div id="where"></div><div class="crime"><span id="district"></span><b id="crime"></b><div class="bar red"><i id="crimebar"></i></div></div></section>
+  <section id="you">
+    <div id="street"><label>Health</label><div class="bar"><i id="hp"></i></div><label>Breath</label><div class="bar pale"><i id="stam"></i></div><b id="cash">$0</b></div>
+    <div id="gunrow"><label id="ammo">Loaded</label><div class="bar"><i id="bolt"></i></div></div>
+    <div id="kit"></div>
+  </section>
+  <div id="prompts"></div>
+  <div id="chase" hidden><b id="chasetext"></b><div class="bar red"><i id="chasebar"></i></div></div>
+  <div id="raid" hidden></div>
+  <div id="norifle" hidden>Nobody holds a rifle. Press <kbd>T</kbd> to become the sniper.</div>
+  <div id="grab" hidden>Click to take control. <kbd>H</kbd> shows the keys.</div>
+  <div id="cross"></div><div id="hitmark"></div><div id="hurt"></div>
+  <div id="downed" class="veil" hidden><h2>Beaten down</h2><p>Back on your feet in <b id="downtime"></b> s</p></div>
+  <div id="stairs" class="veil" hidden><h2>On the stairs</h2></div>
+  <div id="vote" hidden><h2>Pick an upgrade</h2><div id="choices"></div></div>
+  <div id="help" hidden>
+    <h2>Keys</h2>
+    <div class="cols"><div><h3>Everyone</h3><p><kbd>W A S D</kbd> walk, <kbd>Shift</kbd> run, <kbd>C</kbd> crouch</p><p><kbd>M</kbd> city map, <kbd>Enter</kbd> chat, <kbd>Esc</kbd> menu</p></div>
+    <div><h3>Associate</h3><p><kbd>E</kbd> talk, <kbd>F</kbd> shove, <kbd>R</kbd> intimidate</p><p><kbd>G</kbd> bribe, <kbd>Click</kbd> punch, <kbd>X</kbd> make a scene</p><p><kbd>Q</kbd> flip, open or use what is in front of you</p><p><kbd>V</kbd> first or third person</p></div>
+    <div><h3>Sniper</h3><p><kbd>Right mouse</kbd> or <kbd>Q</kbd> scope, <kbd>Wheel</kbd> zoom</p><p><kbd>Click</kbd> shoot, <kbd>Shift</kbd> hold your breath</p><p><kbd>E</kbd> ziplines and stairs</p></div></div>
+  </div>
+</div>
+<div id="scope" hidden><div class="glass"></div><span id="zoom"></span><div class="bar"><i id="breath"></i></div></div>
+<div id="bigmap" hidden><canvas id="bigcv"></canvas><p>Only you are on your map. Tell the others which corner you mean.</p></div>
+<div id="feed"></div><div id="toasts"></div><div id="toast"></div><div id="count" hidden></div>
+<div id="chatbar" hidden><input maxlength="160" placeholder="Say something, Enter to send" aria-label="Chat"></div>
+
+<main id="connecting" class="screen"><h1>Target Acquired</h1><p>Connecting…</p></main>
+<main id="join" class="screen" hidden><h1>Target Acquired</h1><p class="sub">One rifle. A long street. Nobody but you to say where.</p>
+  <form id="joinform"><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="off"><button class="big">Join the room</button><p id="joinerr" class="err"></p></form></main>
+<main id="lobby" class="screen wide" hidden><h1>Target Acquired</h1><div class="split">
+  <section><div class="row"><h2>The crew</h2><span id="mix"></span></div><div id="crew"></div><div id="go"></div></section>
+  <aside><h2>How it works</h2><p>Everyone gets the same description of one person in a crowded city. <b>Associates</b> look for them on the street and steer them into the open. The <b>sniper</b> takes the shot from a roof.</p><p>Nobody can see where the others are. Describe the corner: the hydrant, the awning, who is standing there.</p><p>Three failures end the run. A dead civilian is one, and so is a target who gets away.</p>
+    <div id="hostset"></div><label>City number <input id="seed" type="number" min="1" max="999999"></label><p class="dim">The same number always builds the same city.</p><div id="chatlog"></div><form id="lobbychat"><input maxlength="160" placeholder="Message the room" aria-label="Message the room"></form></aside></div></main>
+<main id="loading" class="screen" hidden><h1>Getting into place</h1><p id="loadwho"></p><div id="loadcrew"></div></main>
+<main id="results" class="screen" hidden><h1 id="restitle"></h1><p id="reswhy"></p><table><thead><tr><th>Name</th><th>Role</th><th>Targets</th><th>Stalled</th><th>Trouble made</th><th>Beaten</th></tr></thead><tbody id="rows"></tbody></table><div id="resgo"></div></main>
+<main id="ended" class="screen" hidden><h1>Disconnected</h1><p id="endwhy"></p><button id="again" class="big">Try again</button></main>
+<div id="lost" class="veil" hidden><h2>Connection lost</h2><p>Trying to get back in…</p></div>
+<div id="paused" class="veil" hidden><h2>Paused</h2><p id="pausedwhy"></p></div>
+<div id="menu" class="veil" hidden><h2>Menu</h2><div id="menuacts"></div><label>Mouse speed <input id="sens" type="range" min="0.2" max="3" step="0.05"></label><label>Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label><label class="check"><input id="low" type="checkbox"> Lower resolution, for slow computers</label></div>
+<script type="module" src="./main.ts"></script>
+</body></html>
