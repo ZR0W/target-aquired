@@ -179,14 +179,15 @@ export class People {
     }
   }
   /** follows the path; true when there */
-  private along(n: Npc, v: number) {
+  along(n: Npc, v: number) {
     if (!n.path.length) return true; const [x, z] = n.path[0], dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz), last = n.path.length === 1; if (d < (last ? 0.25 : 0.7)) { n.path.shift(); n.stuck = 0; return !n.path.length; }
     if (!last && this.waits(n, x, z)) { n.pose = 'idle'; n.face = yawOf(dx, dz); return false; }
-    n.pose = v > 2.6 ? 'run' : 'walk'; const indoors = last && n.goal === 'home', got = this.go(n, dx / d, dz / d, Math.min(v * TICK, d), indoors); if (got < v * TICK * 0.3) { n.stuck += TICK; if (n.stuck > 1.2) { n.stuck = 0; if (last && !indoors) { n.path.shift(); return !n.path.length; } const s = this.g.city.spot(n.x, n.z); n.path.unshift([s.x + this.g.rng.range(-0.6, 0.6), s.z + this.g.rng.range(-0.6, 0.6)]); if (n.path.length > 25) { n.path = []; return true; } } } else n.stuck = Math.max(0, n.stuck - TICK);
+    n.pose = v > 2.6 ? 'run' : 'walk'; const indoors = last && n.goal === 'home', got = this.go(n, dx / d, dz / d, Math.min(v * TICK, d), indoors); if (got < v * TICK * 0.3) { n.stuck += TICK; if (n.stuck > 1.2) { n.stuck = 0; if (last && !indoors) { n.path.shift(); return !n.path.length; } if (this.g.rng.chance(0.6)) { const k = this.g.rng.chance(0.5) ? 3.2 : -3.2, ax = n.x - (dz / d) * k, az = n.z + (dx / d) * k; n.path.unshift([ax, az], [ax + (dx / d) * 3, az + (dz / d) * 3]); return false; } // round whatever it is
+      const s = this.g.city.spot(n.x, n.z); n.path.unshift([s.x + this.g.rng.range(-0.6, 0.6), s.z + this.g.rng.range(-0.6, 0.6)]); if (n.path.length > 25) { n.path = []; return true; } } } else n.stuck = Math.max(0, n.stuck - TICK);
     return false;
   }
   /** at the curb while a car is coming */
-  private waits(n: Npc, x: number, z: number) { if (n.act === 'flee' || Math.abs(x - n.x) > 2 || Math.abs(z - n.z) < 4) return false; const a = AVES.find(q => Math.abs(Math.abs(n.z - q.z) - AVE.lane) < 1.3 && Math.sign(z - n.z) === Math.sign(q.z - n.z)); if (!a) return false; return this.g.cars.list.some(c => Math.abs(c.z - a.z) < 5 && c.v > 1 && (n.x - c.x) * c.dir > -2 && (n.x - c.x) * c.dir < c.v * 2.2 + 3); }
+  private waits(n: Npc, x: number, z: number) { if (n.act === 'flee' || Math.abs(x - n.x) > 2 || Math.abs(z - n.z) < 4) return false; const a = AVES.find(q => Math.abs(Math.abs(n.z - q.z) - AVE.lane) < 1.3 && Math.sign(z - n.z) === Math.sign(q.z - n.z)); if (!a) return false; return this.g.cars.list.some(c => !c.path && Math.abs(c.z - a.z) < 5 && c.v > 1 && (n.x - c.x) * c.dir > -2 && (n.x - c.x) * c.dir < c.v * 2.2 + 3); }
   /** straight at somebody, or round the houses when they are out of sight */
   chase(n: Npc, x: number, z: number, v: number) {
     const d = Math.hypot(x - n.x, z - n.z); if (d < 0.05) return; if (d < 30 && this.g.city.sees(n.x, 1, n.z, x, 1, z)) { n.path = []; n.pose = v > 2.6 ? 'run' : 'walk'; this.go(n, (x - n.x) / d, (z - n.z) / d, v * TICK); return; }
@@ -197,7 +198,7 @@ export class People {
     const l = Math.hypot(sx, sz), cap = step * 0.9; if (l > cap) { sx *= cap / l; sz *= cap / l; } n.x += dx * step + sx; n.z += dz * step + sz; if (!indoors) this.keepOut(n); n.face = yawOf(dx, dz); return Math.hypot(n.x - x, n.z - z);
   }
   /** walls do not count while stepping out of, or into, a door */
-  private keepOut(n: Npc) { if (n.goal === 'errand' && n.path.length === 1 && !n.aim) return; this.g.city.push(n, 0.28); }
+  private keepOut(n: Npc) { if (n.goal === 'errand' && n.path.length === 1 && !n.aim) return; this.g.city.push(n, 0.28); if (n.kind !== 'guard') this.g.cars.push(n, 0.25); }
   private brawl(n: Npc) {
     const g = this.g, f = g.who(n.foe), stop = () => { n.foe = 0; if (n.kind === 'guard') n.act = 'guard'; else this.errand(n); };
     if (g.t < n.trip) { n.pose = 'down'; return; } if (!f || !f.up || g.t > n.until) return stop();

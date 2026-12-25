@@ -2,22 +2,22 @@
 import { MAX_PLAYERS, UPGRADES, type ActKind, type Role, type Temper, type Upgrade } from './defs.ts';
 import type { Cmd } from './move.ts';
 
-export const PROTOCOL = 2, MAX_MESSAGE = 4096;
+export const PROTOCOL = 3, MAX_MESSAGE = 4096;
 export const CLOSE = { REPLACED: 4001, KICKED: 4002, BAD: 4003 };
 export type Phase = 'lobby' | 'loading' | 'countdown' | 'playing' | 'results';
 export interface Seat { id: number; name: string; role: Role; color: number; ready: boolean; loaded: boolean; connected: boolean; host: boolean }
 export interface Results { kills: number; time: number; why: string; rows: { name: string; role: Role; color: number; kills: number; stalls: number; ruckus: number; beaten: number }[] }
 export interface RoomState { t: 'room'; phase: Phase; you: number; seed: number; locked: boolean; paused: string; count: number; players: Seat[]; results: Results | null }
-export interface Contract { n: number; boss: boolean; lines: string[]; temper: Temper; left: number; tip: string; tipAge: number }
+export interface Contract { n: number; boss: boolean; lines: string[]; temper: Temper; left: number; tip: string; tipAge: number; /** how whole the boss's car is, in percent; -1 when there is none */ car: number }
 export interface RunState {
   t: 'run'; phase: 'brief' | 'hunt' | 'vote'; left: number; kills: number; fails: number; contract: Contract | null; crime: number[]; upgrades: Upgrade[]; choices: Upgrade[]; votes: Record<number, number>; noSniper: boolean;
   /** what has been turned over and where it lies, open hydrants, smashed shops: everything a page that just loaded has missed */
   flipped: [number, number, number][]; water: number[]; looted: number[];
 }
-export interface CarView { id: number; x: number; z: number; yaw: number; kind: 0 | 1 | 2; tint: number }
+export interface CarView { id: number; x: number; z: number; yaw: number; kind: 0 | 1 | 2; tint: number; long: number; /** 0 whole, 1 smoking, 2 on fire, 3 burnt out */ hurt: 0 | 1 | 2 | 3 }
 export type Ev =
   | { k: 'say'; id: number; s: string } | { k: 'shot'; a: [number, number, number]; b: [number, number, number]; hit: 0 | 1 | 2; quiet: boolean }
-  | { k: 'hit'; x: number; z: number } | { k: 'crash'; x: number; z: number } | { k: 'glass'; x: number; z: number } | { k: 'horn'; x: number; z: number } | { k: 'scream'; x: number; z: number } | { k: 'whistle'; x: number; z: number };
+  | { k: 'hit'; x: number; z: number } | { k: 'crash'; x: number; z: number } | { k: 'glass'; x: number; z: number } | { k: 'horn'; x: number; z: number } | { k: 'scream'; x: number; z: number } | { k: 'whistle'; x: number; z: number } | { k: 'dent'; x: number; z: number } | { k: 'boom'; x: number; z: number };
 export type Mode = 'walk' | 'zip' | 'stairs' | 'down' | 'hide';
 export interface Me { /** a policeman has them in view */ watched: boolean; /** crouching behind something */ cover: boolean; /** seconds the police keep hunting a sniper who hit the wrong person */ heat: number; x: number; y: number; z: number; ack: number; hp: number; stam: number; tired: boolean; cash: number; wanted: number; chased: boolean; hidden: boolean; mode: Mode; modeLeft: number; roof: number; raid: number; reload: number; held: boolean; run: number; tire: number; sway: number; raids: boolean }
 export interface SnapHead { t: number; me: Me; ev: Ev[]; cars: CarView[]; n: number }
@@ -30,7 +30,7 @@ export type ClientMsg =
   | { t: 'in'; c: Cmd[] } | { t: 'act'; k: ActKind; id: number } | { t: 'fire'; yaw: number; pitch: number; rt: number } | { t: 'vote'; n: number } | { t: 'rifle' };
 
 const num = (v: unknown, a = -1e9, b = 1e9): v is number => typeof v === 'number' && v >= a && v <= b, int = (v: unknown, a = 0, b = 2 ** 31): v is number => num(v, a, b) && Number.isInteger(v), bool = (v: unknown): v is boolean => typeof v === 'boolean', opt = (v: unknown, f: (v: unknown) => boolean) => v === undefined || f(v);
-const ROLE = (v: unknown) => v === 'sniper' || v === 'ground', ACTS = ['talk', 'shove', 'intimidate', 'bribe', 'punch', 'scene', 'use', 'roof'];
+const ROLE = (v: unknown) => v === 'sniper' || v === 'ground', ACTS = ['talk', 'shove', 'intimidate', 'bribe', 'punch', 'scene', 'use', 'roof', 'car'];
 const clean = (v: unknown, n: number) => (typeof v === 'string' ? [...v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, n).join('') : '');
 export function parseClient(s: string): ClientMsg | null {
   let m: Record<string, unknown>; try { m = JSON.parse(s) as Record<string, unknown>; } catch { return null; } if (!m || typeof m !== 'object' || Array.isArray(m)) return null;

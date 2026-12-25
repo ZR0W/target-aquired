@@ -22,9 +22,9 @@ export const STANDS: Prop[] = ['hotdog', 'fruit', 'news', 'flowers'];
 export const FLIPS: Prop[] = [...STANDS, 'trash', 'crates', 'barrel', 'scaffold'];
 /** what can be done with a thing, or nothing */
 export const PROP_USE: Partial<Record<Prop, string>> = { hotdog: 'Flip the hot dog stand', fruit: 'Flip the fruit stand', news: 'Wreck the newsstand', flowers: 'Flip the flower cart', trash: 'Kick over the trash can', crates: 'Knock over the crates', barrel: 'Tip over the fire barrel', hydrant: 'Open the hydrant', phone: 'Call the police to this corner', dumpster: 'Hide in the dumpster', scaffold: 'Pull down the scaffold' };
-export type ActKind = 'talk' | 'shove' | 'intimidate' | 'bribe' | 'punch' | 'scene' | 'use' | 'roof';
-export const PLAYER = { walk: 2.7, run: 6.1, crouch: 1.4, roofWalk: 3.1, roofRun: 5.4, hp: 100, stam: 100, stamUse: 13, stamBack: 11, bribe: 20, copBribe: 50, eye: 1.62, reach: 2.8 };
-export const RIFLE = { reload: 2.4, zoomMin: 3, zoomMax: 14, raid: 32, scare: 62, /** after hitting the wrong person: how soon they come up, how long they keep looking, seconds off the clock */ badRaid: 14, heat: 75, fine: 40 };
+export type ActKind = 'talk' | 'shove' | 'intimidate' | 'bribe' | 'punch' | 'scene' | 'use' | 'roof' | 'car';
+export const PLAYER = { walk: 2.7, run: 6.1, crouch: 1.4, roofWalk: 3.1, roofRun: 5.4, hp: 100, stam: 100, stamUse: 13, stamBack: 11, bribe: 20, copBribe: 50, guardBribe: 60, eye: 1.62, reach: 2.8 };
+export const RIFLE = { reload: 2.4, zoomMin: 3, zoomMax: 14, raid: 32, scare: 62, /** what a bullet does to a car */ car: 45, /** after hitting the wrong person: how soon they come up, how long they keep looking, seconds off the clock */ badRaid: 14, heat: 75, fine: 40 };
 /** the low wall around a roof. It can be stood on */
 export const LEDGE = { h: 0.4, w: 0.28 };
 export type Upgrade = 'suppressor' | 'bolt' | 'steady' | 'fixer' | 'cash' | 'shoes' | 'coat' | 'tongue' | 'informant' | 'badge' | 'time' | 'lookout';

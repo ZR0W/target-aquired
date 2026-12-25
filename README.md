@@ -27,7 +27,13 @@ Everybody opens the address it prints, in Chrome or Edge. Talk out loud or on a 
 - **A contract** names clothes, a temperament and the corner where the target was last seen. Lookalikes differ in one or two details. Shoot the target before time runs out.
 - **Three failures end the run:** a dead civilian, or a target who gets away.
 - **Between contracts** everybody votes for one of three upgrades.
-- **Every fourth contract is a boss** in a long white car with bodyguards on foot. He cannot be hit in the car. Block the road, by flipping a stand into it or standing in it, and he gets out to shout about it. The guards stand in the way until something draws them off.
+- **Every fourth contract is a boss** in a long white car with bodyguards on foot. He cannot be hit in the car, so change his evening:
+  - *Block the road right in front of it*, with a flipped stand or yourself, and he gets out to shout about it. After that the car turns round.
+  - *Make a mess further ahead* and the driver turns into the next street, which is how you steer him past a roof. Everybody hears which way he goes.
+  - *Wreck the car*: six bullets, fists, a stand or a burning barrel dropped onto it. The card shows how much is left. It burns, blows up, and he goes on by foot to a house some streets away. If he gets there, he is gone.
+  - *The bodyguards* warn whoever comes within a few steps, then chase them off, but never far, and one always stays. A scene or a fight nearby draws two. $60 makes one look away for twenty seconds.
+  - *The boss himself* stops for a word now and then, and runs when scared.
+- **Cars** are solid. They stop for people, honk, and turn round if you stay. They turn off when there is enough trouble ahead. They can be smashed, shot and blown up, and they hurt if you jump out in front of them.
 - **Crime** is counted for each of the four districts. It rises with every contract, shot and fight, and brings fewer civilians, more thugs, looters and police.
 - **After a shot** the street runs, and police are on that roof half a minute later. Take a zipline (yellow) or the stairs.
 - **Hitting the wrong person** costs more than the failure: 40 seconds off the clock, 7 seconds without a shot, a scope that shakes, police on your roof in 14 seconds, and for 75 seconds they follow you to every roof you flee to. Shooting a policeman or a teammate costs the same, without the failure.

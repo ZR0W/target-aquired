@@ -12,7 +12,7 @@ export class Contracts {
   choices: Upgrade[] = []; votes = new Map<number, number>(); private g: Game; private look: Outfit | null = null; private temper: Temper = 'timid'; private nerve = 0; private back = 0; private tip = ''; private tipAt = 0; private nextTip = 0;
   constructor(g: Game) { this.g = g; }
   tell(s: string) { this.tip = s; this.tipAt = this.g.t; this.g.dirty = true; }
-  view(): Contract | null { return this.phase !== 'hunt' || !this.look ? null : { n: this.n, boss: this.boss, lines: this.boss ? [...lines(this.look), 'arrives in a long white car with four bodyguards'] : lines(this.look), temper: this.temper, left: Math.ceil(this.left), tip: this.tip, tipAge: Math.round(this.g.t - this.tipAt) }; }
+  view(): Contract | null { return this.phase !== 'hunt' || !this.look ? null : { n: this.n, boss: this.boss, lines: this.boss ? [...lines(this.look), this.g.boss.foot ? 'on foot, with bodyguards' : 'in a long white car with four bodyguards'] : lines(this.look), temper: this.temper, left: Math.ceil(this.left), tip: this.tip, tipAge: Math.round(this.g.t - this.tipAt), car: this.boss ? this.g.boss.health : -1 }; }
 
   private begin() {
     const g = this.g, r = g.rng; this.n++; g.floor = g.floor.map(f => Math.min(65, f + 2)); this.phase = 'hunt'; this.boss = this.n % 4 === 0; this.left = (this.boss ? 420 : Math.max(150, 260 - this.n * 8)) + 45 * g.count('time'); this.nerve = 0; this.back = 0; this.nextTip = g.t + this.gap(); g.dirty = true;
