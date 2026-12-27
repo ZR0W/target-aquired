@@ -1,25 +1,26 @@
-// What players can do: walk, talk, shove, make trouble, climb, slide, shoot.
-import { FLIPS, PLAYER, PROP_USE, RIFLE, STANDS, TICK, clamp, yawOf, type ActKind, type Pose, type Role } from '../shared/defs.ts';
+// What players can do: walk, talk, shove, make noise and trouble, climb, shoot.
+import { FLIPS, NOISE, PLAYER, PROP_USE, RIFLE, STANDS, TICK, clamp, throwFar, yawOf, type ActKind, type Pose, type Role } from '../shared/defs.ts';
 import { dress, type Outfit } from '../shared/looks.ts';
 import { stepBody, newBody, type Body, type Cmd } from '../shared/move.ts';
 import type { Mode } from '../shared/protocol.ts';
 import type { Game } from './game.ts';
+import { SHAPE, carRay } from '../shared/road.ts';
 import type { Car } from './cars.ts';
 import { SAY } from './lines.ts';
 import { OPEN, segDist, type Npc } from './people.ts';
 
 export interface Player {
   id: number; name: string; role: Role; color: number; look: Outfit; c: Body; cmds: Cmd[]; ack: number; hp: number; cash: number; wanted: number; known: number; crowd: number; mode: Mode; until: number; from: number; hurtAt: number;
-  slide: { a: [number, number, number]; b: [number, number, number]; roof: number } | null; raid: number; ready: number; coolAct: number; coolScene: number; pose: Pose; poseUntil: number; connected: boolean; kills: number; /** seconds of the clock: warned by the police until, next stir while being chased, hunted on the roofs until */ warned: number; bumped: number; fuss: number; heat: number; watched: boolean; cover: boolean; stalls: number; ruckus: number; beaten: number;
+  slide: { a: [number, number, number]; b: [number, number, number]; roof: number } | null; raid: number; ready: number; coolAct: number; coolScene: number; coolNoise: number; pose: Pose; poseUntil: number; connected: boolean; kills: number; /** seconds of the clock: warned by the police until, next stir while being chased, hunted on the roofs until */ warned: number; bumped: number; fuss: number; heat: number; watched: boolean; cover: boolean; stalls: number; ruckus: number; beaten: number;
 }
 const STALL = { timid: 4, curious: 10, hot: 3.5, greedy: 5.5, brave: 7.5 };
 export class Players {
   private g: Game; constructor(g: Game) { this.g = g; }
   make(id: number, name: string, role: Role, color: number): Player {
-    const g = this.g, p: Player = { id, name, role, color, look: dress(g.rng, 'player', [3, 1, 2, 4, 8, 9, 1, 10][color % 8]), c: newBody(0, 0, 0), cmds: [], ack: 0, hp: PLAYER.hp, cash: 100, wanted: 0, known: 0, crowd: 0, mode: 'walk', until: 0, from: 0, hurtAt: -99, slide: null, raid: 0, ready: 0, coolAct: 0, coolScene: 0, pose: 'idle', poseUntil: 0, connected: true, kills: 0, warned: 0, bumped: 0, fuss: 0, heat: 0, watched: false, cover: false, stalls: 0, ruckus: 0, beaten: 0 };
+    const g = this.g, p: Player = { id, name, role, color, look: dress(g.rng, 'player', [3, 1, 2, 4, 8, 9, 1, 10][color % 8]), c: newBody(0, 0, 0), cmds: [], ack: 0, hp: PLAYER.hp, cash: 100, wanted: 0, known: 0, crowd: 0, mode: 'walk', until: 0, from: 0, hurtAt: -99, slide: null, raid: 0, ready: 0, coolAct: 0, coolScene: 0, coolNoise: 0, pose: 'idle', poseUntil: 0, connected: true, kills: 0, warned: 0, bumped: 0, fuss: 0, heat: 0, watched: false, cover: false, stalls: 0, ruckus: 0, beaten: 0 };
     this.place(p); return p;
   }
-  place(p: Player) { const g = this.g, mid = g.rng.range(-160, 160); if (p.role === 'sniper') { const near = [...g.city.roofs].sort((a, b) => Math.abs(a.x0 - mid) - Math.abs(b.x0 - mid)); this.onRoof(p, g.rng.pick(near.slice(0, 4)).id); } else { const s = g.city.spot(mid, 0, true); Object.assign(p.c, { x: s.x + g.rng.range(-1, 1), z: s.z, y: 0, roof: -1 }); g.city.push(p.c, 0.35); } p.raid = 0; }
+  place(p: Player) { const g = this.g, mid = g.rng.range(-90, 90); if (p.role === 'sniper') { const near = [...g.city.roofs].sort((a, b) => Math.abs(a.x0 - mid) - Math.abs(b.x0 - mid)); this.onRoof(p, g.rng.pick(near.slice(0, 4)).id); } else { const s = g.city.spot(mid, 0, true); Object.assign(p.c, { x: s.x + g.rng.range(-1, 1), z: s.z, y: 0, roof: -1 }); g.city.push(p.c, 0.35); } p.raid = 0; }
   private onRoof(p: Player, id: number) { const r = this.g.city.roofs[id]; Object.assign(p.c, { x: r.stair.x, z: r.stair.z, y: r.y, roof: id }); }
   setRole(p: Player, role: Role) { if (p.role === role) return; this.g.police.forget(p); p.role = role; p.mode = 'walk'; p.slide = null; p.hp = PLAYER.hp; this.place(p); this.g.dirty = true; }
   strike(p: Player, pose: Pose, secs: number) { p.pose = pose; p.poseUntil = this.g.t + secs; }
@@ -32,8 +33,7 @@ export class Players {
       if (!p.connected) p.c.moving = p.c.running = false;
     } else {
       if (p.cmds.length) { const c = p.cmds[p.cmds.length - 1]; p.c.yaw = c.yaw; p.c.pitch = c.pitch; p.ack = c.s; p.cmds.length = 0; }
-      if (p.mode === 'zip' && p.slide) { const k = clamp((t - p.from) / (p.until - p.from), 0, 1), { a, b } = p.slide; p.c.x = a[0] + (b[0] - a[0]) * k; p.c.z = a[2] + (b[2] - a[2]) * k; p.c.y = a[1] + (b[1] - a[1]) * k + 0.4; p.pose = 'zip'; }
-      if (t >= p.until) { if (p.slide) { p.c.x = p.slide.b[0]; p.c.y = p.slide.b[1]; p.c.z = p.slide.b[2]; p.c.roof = p.slide.roof; p.slide = null; if (p.heat > t) { if (p.c.roof >= 0) { p.raid = t + 24; g.note(p.id, 'They know your face. The police follow you to this roof.', true); } else p.known = p.heat; } } if (p.mode === 'down') { p.hp = PLAYER.hp; p.hurtAt = -99; if (p.role === 'ground') { const s = g.city.spot(p.c.x + (g.rng.chance(0.5) ? 45 : -45), p.c.z, true); p.c.x = s.x; p.c.z = s.z; } else { const old = p.c.roof, far = g.city.roofs.filter(r => r.id !== old); this.onRoof(p, g.rng.pick(far).id); } } p.mode = 'walk'; p.pose = 'idle'; p.poseUntil = 0; }
+      if (t >= p.until) { if (p.slide) { p.c.x = p.slide.b[0]; p.c.y = p.slide.b[1]; p.c.z = p.slide.b[2]; p.c.roof = p.slide.roof; p.slide = null; if (p.heat > t) { if (p.c.roof >= 0) { p.raid = t + 24; g.note(p.id, 'They know your face. The police follow you to this roof.', true); } else p.known = p.heat; } } if (p.mode === 'down') { p.hp = PLAYER.hp; p.hurtAt = -99; if (p.role === 'ground') { const s = g.city.spot(p.c.x + (g.rng.chance(0.5) ? 35 : -35), p.c.z, true); p.c.x = s.x; p.c.z = s.z; } else { const old = p.c.roof, far = g.city.roofs.filter(r => r.id !== old); this.onRoof(p, g.rng.pick(far).id); } } p.mode = 'walk'; p.pose = 'idle'; p.poseUntil = 0; }
     }
     if (p.raid && p.mode !== 'down' && t > p.raid) { p.raid = 0; if (p.c.roof >= 0 && p.mode === 'walk') { g.note(p.id, 'The police came up the stairs and got you.', true); this.down(p); } }
   }
@@ -48,10 +48,10 @@ export class Players {
 
   // ---------- roofs ----------
   climb(p: Player) {
-    const g = this.g, c = p.c; if (p.role !== 'sniper' || p.mode !== 'walk') return; const go = (mode: Mode, secs: number, b: [number, number, number], roof: number) => { p.slide = { a: [c.x, c.y, c.z], b, roof }; p.mode = mode; p.from = g.t; p.until = g.t + secs; p.raid = 0; };
-    if (c.roof < 0) { const d = g.city.roofs.find(r => { const q = g.city.doors[r.door]; return Math.hypot(q.x + q.nx * 0.8 - c.x, q.z + q.nz * 0.8 - c.z) < 2.4; }); if (d) go('stairs', 3, [d.stair.x, d.y, d.stair.z], d.id); return; }
-    const r = g.city.roofs[c.roof]; for (const z of g.city.zips) for (const [from, to, a, b] of [[z.a, z.b, [z.ax, z.ay, z.az], [z.bx, z.by, z.bz]], [z.b, z.a, [z.bx, z.by, z.bz], [z.ax, z.ay, z.az]]] as [number, number, [number, number, number], [number, number, number]][]) if (from === r.id && Math.hypot(a[0] - c.x, a[2] - c.z) < 2.2) { c.x = a[0]; c.z = a[2]; return go('zip', Math.max(1.4, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 17), b, to); }
-    if (Math.hypot(r.stair.x - c.x, r.stair.z - c.z) < 2.6) { const d = g.city.doors[r.door]; go('stairs', 3, [d.x + d.nx, 0, d.z + d.nz], -1); }
+    const g = this.g, c = p.c; if (p.role !== 'sniper' || p.mode !== 'walk') return; const go = (secs: number, b: [number, number, number], roof: number) => { p.slide = { a: [c.x, c.y, c.z], b, roof }; p.mode = 'stairs'; p.from = g.t; p.until = g.t + secs; p.raid = 0; };
+    if (c.roof < 0) { const d = g.city.roofs.find(r => { const q = g.city.doors[r.door]; return Math.hypot(q.x + q.nx * 0.8 - c.x, q.z + q.nz * 0.8 - c.z) < 2.4; }); if (d) go(2, [d.stair.x, d.y, d.stair.z], d.id); return; }
+    const r = g.city.roofs[c.roof];
+    if (Math.hypot(r.stair.x - c.x, r.stair.z - c.z) < 2.6) { const d = g.city.doors[r.door]; go(2, [d.x + d.nx, 0, d.z + d.nz], -1); }
   }
 
   // ---------- the rifle ----------
@@ -60,7 +60,7 @@ export class Players {
     const o: [number, number, number] = [p.c.x, p.c.y + (p.c.crouch ? 1.1 : PLAYER.eye), p.c.z], cp = Math.cos(pitch), d = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp], back = clamp(Math.round((g.t - rt) / TICK), 0, 17); let best = g.city.ray(...o, d[0], d[1], d[2], 1200), hit: Npc | Player | null = null, car: Car | null = null;
     /** an upright cylinder; lying people are low and wide */
     const test = (x: number, z: number, y: number, tall: number, r: number) => { const fx = x - o[0], fz = z - o[2], a = d[0] * d[0] + d[2] * d[2], b = fx * d[0] + fz * d[2], c = fx * fx + fz * fz - r * r, q = b * b - a * c; if (q < 0 || a < 1e-9) return Infinity; const s = Math.sqrt(q), t0 = (b - s) / a, t1 = (b + s) / a, y0 = o[1] + d[1] * t0, y1 = o[1] + d[1] * t1; if (t1 < 0 || Math.min(y0, y1) > y + tall || Math.max(y0, y1) < y) return Infinity; if (y0 > y + tall) return (y + tall - o[1]) / d[1]; return Math.max(0, t0); };
-    for (const c of g.cars.list) { const hx = -Math.sin(c.yaw) * 1.4 * c.long, hz = -Math.cos(c.yaw) * 1.4 * c.long, k = test(c.x, c.z, 0, 1.5, 1.05), k2 = Math.min(test(c.x + hx, c.z + hz, 0, 1.1, 0.95), test(c.x - hx, c.z - hz, 0, 1.1, 0.95), k); if (k2 < best) { best = k2; car = c; hit = null; } }
+    for (const c of g.cars.list) { const k = carRay(c, SHAPE[c.shape][2], o, d); if (k < best) { best = k; car = c; hit = null; } }
     for (const n of g.people.list) { if (n.act === 'dead') continue; const i = n.hist.length - 2 - back * 2, x = i >= 0 ? n.hist[i] : n.x, z = i >= 0 ? n.hist[i + 1] : n.z, low = n.act === 'down', k = test(x, z, 0, low ? 0.5 : n.pose === 'sit' || n.pose === 'cower' ? 1.3 : (n.look.tall / 100) * 1.86, low ? 0.6 : 0.33); if (k < best) { best = k; hit = n; car = null; } }
     for (const q of g.players.values()) if (q !== p && q.mode !== 'stairs' && q.mode !== 'hide') { const k = test(q.c.x, q.c.z, q.c.y, q.mode === 'down' ? 0.5 : 1.85, 0.33); if (k < best) { best = k; hit = q; car = null; } }
     const e: [number, number, number] = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best], quiet = g.count('suppressor'); g.emit({ k: 'shot', a: o, b: e, hit: hit ? 1 : car ? 2 : 0, quiet: quiet > 0 }, 0, 0, true);
@@ -73,11 +73,13 @@ export class Players {
   // ---------- on the street ----------
   act(p: Player, k: ActKind, id: number) {
     const g = this.g, pe = g.people; if (p.mode === 'hide') { if (k === 'use') { p.until = g.t; g.emit({ k: 'crash', x: p.c.x, z: p.c.z }, p.c.x, p.c.z); } return; } if (p.mode !== 'walk' || g.t < p.coolAct) return; if (k === 'roof') { this.climb(p); return; } if (p.c.roof >= 0) return; p.coolAct = g.t + (k === 'punch' ? 0.42 : 0.5);
+    if (k === 'whistle' || k === 'throw') return this.noise(p, k);
     if (k === 'scene') { if (g.t < p.coolScene) return g.note(p.id, 'Nobody is listening yet.'); p.coolScene = g.t + 9; this.strike(p, 'wave', 5); g.emit({ k: 'say', id: p.id, s: g.rng.pick(SAY.scene) }, p.c.x, p.c.z); g.stir(p.c.x, p.c.z, 34, 'scene', 9, p.id); p.ruckus++; g.police.offence(p, p.c.x, p.c.z, 0.3); return; }
     if (k === 'use') return this.use(p, id);
     if (k === 'car') return this.bash(p);
     if (k === 'punch') this.strike(p, 'fight', 0.4); const n = pe.byId.get(id); if (!n || Math.hypot(n.x - p.c.x, n.z - p.c.z) > PLAYER.reach + 0.6 || n.act === 'dead') return; if (n.act === 'down') { if (k === 'talk') g.note(p.id, 'Out cold.'); return; }
-    p.c.yaw = yawOf(n.x - p.c.x, n.z - p.c.z); const free = OPEN.has(n.act) || n.act === 'vendor', me: [number, number] = [p.c.x, p.c.z], T = n.temper, r = g.rng, bother = (v: number) => g.contracts.bother(n, v), hostile = k === 'shove' || k === 'intimidate' || k === 'punch';
+    p.c.yaw = yawOf(n.x - p.c.x, n.z - p.c.z); const free = OPEN.has(n.act) || n.act === 'vendor', me: [number, number] = [p.c.x, p.c.z], T = n.temper, r = g.rng, unseen = (n.kind === 'cop' || n.kind === 'guard') && k === 'punch' && n.act !== 'fight' && !g.police.sees(n, p), bother = (v: number) => g.contracts.bother(n, v), hostile = k === 'shove' || k === 'intimidate' || k === 'punch';
+    if (unseen) { pe.knock(n, 999, p.id); n.until = g.t + 28; p.ruckus++; g.police.offence(p, n.x, n.z, 1); g.note(p.id, 'Out cold. Get away before somebody finds him.'); return; } // from behind
     if (hostile) { p.ruckus++; g.emit({ k: 'hit', x: n.x, z: n.z }, n.x, n.z); g.police.offence(p, n.x, n.z, k === 'punch' ? 1.6 : 1); g.people.alarm(k === 'punch' ? 5 : 2); if (k !== 'punch') g.stir(n.x, n.z, 9, 'fight', 3, p.id); }
     if (n.kind === 'boss') { if (k === 'talk') { this.strike(p, 'talk', 1.5); return g.boss.chat(p); } if (k === 'punch') pe.knock(n, 26, p.id); if (k === 'shove') { const l = Math.hypot(n.x - me[0], n.z - me[1]) || 1; n.x += ((n.x - me[0]) / l) * 1.2; n.z += ((n.z - me[1]) / l) * 1.2; g.city.push(n, 0.28); } if (hostile) g.boss.scare(p); else pe.say(n, SAY.bossBusy); return; }
     if (n.kind === 'guard' && k === 'bribe') { if (p.cash < PLAYER.guardBribe) return g.note(p.id, `A bodyguard wants $${PLAYER.guardBribe}.`); p.cash -= PLAYER.guardBribe; return g.boss.payOff(n); }
@@ -93,6 +95,11 @@ export class Players {
     if (k === 'shove') { bother(28); const l = Math.hypot(n.x - me[0], n.z - me[1]) || 1; n.x += ((n.x - me[0]) / l) * 0.7; n.z += ((n.z - me[1]) / l) * 0.7; g.city.push(n, 0.28); if (T === 'hot' || (T === 'brave' && r.chance(0.5))) { pe.say(n, SAY.annoyed); pe.fight(n, p.id, 11); } else if (T === 'timid') { pe.say(n, SAY.flee); pe.flee(n, ...me, 50); } else if (T === 'greedy') { pe.say(n, SAY.police); g.police.call(n.x, n.z, p.id); pe.errand(n); } else pe.stand(n, 3, 'argue', me); return; }
     bother(42); // intimidate
     if (T === 'hot') { pe.say(n, SAY.annoyed); pe.fight(n, p.id, 13); } else if (T === 'brave') { pe.say(n, SAY.police); g.police.call(n.x, n.z, p.id, 2); pe.stand(n, 4, 'argue', me); } else if (T === 'greedy') { pe.say(n, SAY.mug); if (!n.bag) { n.bag = true; p.cash += 15; g.note(p.id, 'They gave you $15.'); } pe.flee(n, ...me, 50); } else { pe.say(n, SAY.flee); pe.flee(n, ...me, T === 'timid' ? 85 : 45); }
+  }
+  /** a whistle where you stand, or something thrown where you look: heads turn that way, and the nearest policemen go and see */
+  private noise(p: Player, k: 'whistle' | 'throw') {
+    const g = this.g, c = p.c; if (g.t < p.coolNoise) return; p.coolNoise = g.t + NOISE.cool; if (k === 'whistle') { g.emit({ k: 'call', x: c.x, z: c.z }, c.x, c.z); g.people.hear(c.x, c.z, NOISE.whistle); return; }
+    const dx = -Math.sin(c.yaw), dz = -Math.cos(c.yaw), far = Math.max(0.5, Math.min(throwFar(c.pitch), g.city.ray(c.x, 1.7, c.z, dx, 0, dz, NOISE.reach) - 0.4)), x = c.x + dx * far, z = c.z + dz * far; this.strike(p, 'fight', 0.35); g.emit({ k: 'toss', x: c.x, z: c.z, to: [x, z] }, c.x, c.z); g.later(0.6, () => { g.emit({ k: 'glass', x, z }, x, z); g.people.hear(x, z, NOISE.throw); });
   }
   /** fists and boots on a car */
   private bash(p: Player) { const g = this.g, c = g.cars.near(p.c.x, p.c.z, 1.6); if (!c) return; this.strike(p, 'fight', 0.4); p.c.yaw = yawOf(c.x - p.c.x, c.z - p.c.z); g.cars.hit(c, 9, p); g.stir(c.x, c.z, 16, 'fight', 4, p.id); g.police.offence(p, c.x, c.z, 1); }

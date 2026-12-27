@@ -11,12 +11,12 @@ import type { Player } from './players.ts';
 /** how close is too close, how close starts a fight at once, and how far guards leave him for it */
 export const GUARD = { warn: 6, strike: 2.6, leash: 17, patience: 1.7 };
 export class Boss {
-  car: Car | null = null; npc: Npc | null = null; guards: Npc[] = []; stopped = false; /** the car is finished, and he walks */ foot = false; private g: Game; private stops: number[] = []; private outUntil = 0; private hurry = 0; private jam = false; private calm = 0; private door: Door | null = null; private near = new Map<number, number>(); private paid = new Map<number, number>(); private shooAt = 0; private pathAt = 0; private stall = 0; private stallAgain = 0;
+  car: Car | null = null; npc: Npc | null = null; guards: Npc[] = []; stopped = false; /** the car is finished, and he walks */ foot = false; private g: Game; private stops: number[] = []; private outUntil = 0; private hurry = 0; private jam = false; private calm = 0; private door: Door | null = null; private near = new Map<number, number>(); private paid = new Map<number, number>(); private shooAt = 0; private pathAt = 0; /** how often he still turns round at the end of the city */ private laps = 0; private stall = 0; private stallAgain = 0;
   constructor(g: Game) { this.g = g; }
   look = dress({ chance: () => false, pick: (a: readonly unknown[]) => a[0], int: () => 0, range: (a: number) => a } as never, 'boss');
   get active() { return !!this.car || this.foot; }
   start() {
-    const g = this.g, a = g.rng.int(3), dir = (g.rng.chance(0.5) ? 1 : -1) as 1 | -1; this.end(); this.car = g.cars.add(a, dir, 1); this.stops = [-0.42, 0.05, 0.5].map(k => dir * (k * HALF_X + g.rng.range(-30, 30))); Object.assign(this, { stopped: false, foot: false, hurry: 0, calm: 0, door: null, stall: 0, stallAgain: 0 }); this.near.clear(); this.paid.clear();
+    const g = this.g, a = g.rng.int(3), dir = (g.rng.chance(0.5) ? 1 : -1) as 1 | -1; this.end(); this.car = g.cars.add(a, dir, 1); this.stops = [-0.42, 0.05, 0.5].map(k => dir * (k * HALF_X + g.rng.range(-8, 8))); Object.assign(this, { stopped: false, foot: false, laps: 1, hurry: 0, calm: 0, door: null, stall: 0, stallAgain: 0 }); this.near.clear(); this.paid.clear();
     this.guards = [0, 1, 2, 3].map(i => { const [x, z] = this.post(i), n = g.people.make('guard', x, z, 'brave'); n.act = 'guard'; n.hp = 160; return n; }); this.look = dress(g.rng, 'boss');
   }
   end() {
@@ -31,12 +31,12 @@ export class Boss {
   get health() { const c = this.car; return c && !this.foot ? Math.round((c.hp / c.full) * 100) : -1; }
 
   // ---------- what others tell him ----------
-  rerouted(street: string, ave: string) { this.stops = this.stops.filter(x => (x - this.car!.x) * this.car!.want > 0); this.g.contracts.tell(`Trouble ahead. The car is turning up ${street} to ${ave}.`); }
+  rerouted(street: string, ave: string, why: string) { this.stops = this.stops.filter(x => (x - this.car!.x) * this.car!.want > 0); this.g.contracts.tell(`${why} The car is turning up ${street} to ${ave}.`); }
   struck(by: Player | null) { const g = this.g; this.hurry = g.t + 9; if (this.npc && !this.foot) this.outUntil = Math.min(this.outUntil, g.t + 0.4); if (by && by.c.roof < 0) this.send(by, 3); }
   /** the car is on fire: everybody out, and on by foot */
   wrecked() {
     const g = this.g, c = this.car!; this.foot = true; this.stopped = true; if (!this.npc) this.step_out(); g.contracts.target = this.npc!.id; g.contracts.left = Math.max(g.contracts.left, 150); this.hurry = g.t + 6;
-    const ds = g.city.doors.map(d => [d, Math.hypot(d.x - c.x, d.z - c.z)] as const).filter(([, d]) => d > 170 && d < 260); this.door = g.rng.pick(ds.length ? ds : g.city.doors.map(d => [d, 0] as const))[0]; this.pathAt = 0; g.contracts.tell(`The car is finished. The boss is on foot, heading for a house near ${corner(this.door.x, this.door.z)}.`); g.noteAll('The boss has lost his car. He is on foot!');
+    const ds = g.city.doors.map(d => [d, Math.hypot(d.x - c.x, d.z - c.z)] as const).filter(([, d]) => d > 90 && d < 170); this.door = g.rng.pick(ds.length ? ds : g.city.doors.map(d => [d, 0] as const))[0]; this.pathAt = 0; g.contracts.tell(`The car is finished. The boss is on foot, heading for a house near ${corner(this.door.x, this.door.z)}.`); g.noteAll('The boss has lost his car. He is on foot!');
   }
   private step_out() { const g = this.g, c = this.car!, x = c.x - Math.cos(c.yaw) * 1.5, z = c.z + Math.sin(c.yaw) * 1.5; this.npc = g.people.make('boss', x, z, 'hot', this.look); this.npc.act = 'guard'; this.npc.hp = 200; g.contracts.target = this.npc.id; }
   /** something near draws the guards; a shot sends him back inside, or running */
@@ -47,6 +47,9 @@ export class Boss {
   /** guards leave him to deal with somebody; one always stays */
   private send(p: Player, most: number, chance = 1) { let out = this.guards.filter(n => n.act === 'fight').length; for (const n of this.guards) if (n.act === 'guard' && !this.off(n) && out < Math.min(most, Math.max(1, this.guards.length - 1)) && this.g.rng.chance(chance)) { out++; n.talkAt = 0; this.g.people.say(n, SAY.guard); this.g.people.fight(n, p.id, 9); } }
   private off(n: Npc) { return (this.paid.get(n.id) ?? 0) > this.g.t; }
+  /** a noise turns one head: for a few seconds that guard is no use */
+  hear(x: number, z: number, r: number) { const g = this.g, n = this.guards.filter(q => q.act === 'guard' && !this.off(q) && Math.hypot(q.x - x, q.z - z) < r).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; if (!n || g.t < this.fooled) return; this.fooled = g.t + 10; this.paid.set(n.id, g.t + 6); n.face = yawOf(x - n.x, z - n.z); g.people.say(n, SAY.heard); }
+  private fooled = 0;
   /** a guard with money in his pocket looks the other way */
   payOff(n: Npc) { this.paid.set(n.id, this.g.t + 20); n.foe = 0; n.act = 'guard'; this.g.people.say(n, SAY.guardPaid); }
   /** talk stops him for a moment, once in a while */
@@ -57,7 +60,8 @@ export class Boss {
   // ---------- every tick ----------
   step() {
     const g = this.g, c = this.car; if (!c) return; if (!this.foot && !g.cars.list.includes(c)) { this.car = null; g.contracts.escaped('The boss got through and left the city.'); return; }
-    if (!this.foot) c.top = (g.t < this.hurry ? 8 : 3.1) * (c.hp < c.full / 2 ? 0.6 : 1); const b = this.npc; if (b?.act === 'dead') return;
+    if (this.laps > 0 && !c.path && !this.foot && c.dir === c.want && c.x * c.dir > 70 && c.x * c.dir < 105) { c.want = -c.dir as 1 | -1; if (g.cars.divert(c, 60, 'He goes round again.')) { this.laps--; this.stops = [-0.35, 0.1, 0.5].map(k => c.want * (k * HALF_X + g.rng.range(-8, 8))); } else c.want = c.dir; }
+    if (!this.foot) c.top = (g.t < this.hurry ? 8 : 2.6) * (c.hp < c.full / 2 ? 0.6 : 1); const b = this.npc; if (b?.act === 'dead') return;
     if (b && b.act !== 'guard') { if (b.act !== 'down') b.act = 'guard'; } else if (this.foot && b) { if (this.walk(b)) return; } else if (b) this.outside(b, c); else this.inside(c);
     this.keepOff(); this.escort();
   }

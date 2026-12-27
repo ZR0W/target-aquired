@@ -12,7 +12,7 @@
     "local": "npm run build && node server/main.ts --local",
     "build": "node scripts/build.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-force-exit --test-timeout=120000 \"tests/*.test.ts\"",
+    "test": "node --test --test-timeout=120000 \"tests/*.test.ts\"",
     "test:browser": "npm run build && node tests/browser.ts"
   },
   "dependencies": {

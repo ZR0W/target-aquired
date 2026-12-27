@@ -6,13 +6,13 @@ import type { Game } from './game.ts';
 import { SAY } from './lines.ts';
 
 export type Act = 'walk' | 'stand' | 'flee' | 'fight' | 'follow' | 'down' | 'dead' | 'vendor' | 'guard';
-export type StirKind = 'shot' | 'body' | 'fight' | 'mess' | 'scene' | 'water' | 'loot' | 'chase' | 'panic';
+export type StirKind = 'shot' | 'body' | 'fight' | 'mess' | 'scene' | 'water' | 'loot' | 'chase' | 'panic' | 'noise';
 export interface Stir { x: number; z: number; r: number; kind: StirKind; until: number; /** who caused it */ by: number }
 export interface Npc {
   id: number; kind: Kind; temper: Temper; look: Outfit; x: number; z: number; yaw: number; face: number; hp: number; pace: number;
-  act: Act; until: number; pose: Pose; path: Pt[]; /** what happens on arrival */ goal: 'errand' | 'home' | 'gawk' | 'loot' | 'rob' | 'search' | 'grab' | 'none'; aim: Pt | null; errands: number; door: number; shop: number;
+  act: Act; until: number; pose: Pose; path: Pt[]; /** what happens on arrival */ goal: 'errand' | 'home' | 'gawk' | 'loot' | 'rob' | 'search' | 'grab' | 'board' | 'none'; aim: Pt | null; errands: number; door: number; shop: number;
   foe: number; hitAt: number; seenAt: number; lost: Pt; post: Pt; mate: number; stuck: number; busy: number; stand: number; /** cops: when they next pick on somebody */ mean: number;
-  /** the last places it was, for shots at what the shooter saw */ hist: number[]; bag: boolean; talkAt: number; jumpy: number; /** police with a corner of their own */ beat: Pt | null; /** flat on their face until then */ trip: number;
+  /** the last places it was, for shots at what the shooter saw */ hist: number[]; bag: boolean; talkAt: number; jumpy: number; /** police with a corner of their own */ beat: Pt | null; /** flat on their face until then */ trip: number; /** police: when they next look another way, and until when a sound has their attention */ scan: number; heard: number; /** the closest it has been to the next corner, and when: sliding along a wall is not getting anywhere */ best: number; bestAt: number;
 }
 export const speedOf: Record<Kind, number> = { civ: 1.35, cop: 1.45, guard: 1.6, thug: 1.4, vendor: 1.2, boss: 1.1, player: 0 };
 const RUN: Record<Kind, number> = { civ: 4.4, cop: 5.35, guard: 5, thug: 5, vendor: 4.8, boss: 3.6, player: 0 };
@@ -26,15 +26,15 @@ export class People {
   make(kind: Kind, x: number, z: number, temper?: Temper, look?: Outfit): Npc {
     const g = this.g, r = g.rng; let o = look ?? dress(r, kind); if (!look && kind === 'civ') for (let i = 0; i < 20 && g.reads.has(describe(o)); i++) o = dress(r); // nobody else may fit the description by chance
     this.next = this.next >= 65000 ? 100 : this.next + 1; while (this.byId.has(this.next)) this.next++;
-    const n: Npc = { id: this.next, kind, temper: temper ?? r.weighted<Temper>([['timid', 3], ['curious', 3], ['hot', 1.6], ['greedy', 2], ['brave', 1.4]]), look: o, x, z, yaw: r.range(0, 6), face: 0, hp: 100, pace: r.range(0.85, 1.2), act: 'walk', until: 0, pose: 'walk', path: [], goal: 'none', aim: null, errands: r.int(4) + 1, door: -1, shop: -1, foe: 0, hitAt: 0, seenAt: 0, lost: [x, z], post: [x, z], mate: 0, stuck: 0, busy: 0, stand: -1, mean: g.t + r.range(30, 110), hist: [], bag: false, talkAt: 0, jumpy: 0, beat: null, trip: 0 };
-    if (kind === 'cop') { const free = g.city.posts.filter(p => districtOf(p[0]) === districtOf(x) && !this.list.some(q => q.beat === p)); if (free.length > 4) n.beat = r.pick(free); }
+    const n: Npc = { id: this.next, kind, temper: temper ?? r.weighted<Temper>([['timid', 3], ['curious', 3], ['hot', 1.6], ['greedy', 2], ['brave', 1.4]]), look: o, x, z, yaw: r.range(0, 6), face: 0, hp: 100, pace: r.range(0.85, 1.2), act: 'walk', until: 0, pose: 'walk', path: [], goal: 'none', aim: null, errands: r.int(4) + 1, door: -1, shop: -1, foe: 0, hitAt: 0, seenAt: 0, lost: [x, z], post: [x, z], mate: 0, stuck: 0, busy: 0, stand: -1, mean: g.t + r.range(30, 110), hist: [], bag: false, talkAt: 0, jumpy: 0, beat: null, trip: 0, scan: 0, heard: 0, best: 1e9, bestAt: 0 };
+    if (kind === 'cop') { const free = g.city.posts.filter(p => districtOf(p[0]) === districtOf(x) && !this.list.some(q => q.beat === p)); if (free.length > 0) n.beat = r.pick(free); }
     this.list.push(n); this.byId.set(n.id, n); return n;
   }
   /** somebody steps out of a house: they start behind the door */
   emerge(d: Door, kind: Kind, temper?: Temper, look?: Outfit) { const n = this.make(kind, d.x - d.nx * 0.9, d.z - d.nz * 0.9, temper, look); n.yaw = n.face = yawOf(d.nx, d.nz); n.path = [[d.x + d.nx * 1.2, d.z + d.nz * 1.2]]; n.goal = 'errand'; if (n.errands < 1) n.errands = 1; return n; }
   remove(n: Npc) { const i = this.list.indexOf(n); if (i >= 0) this.list.splice(i, 1); this.byId.delete(n.id); }
   doors(district: number) { return this.g.city.doors.filter(d => districtOf(d.x) === district); }
-  wanted(d: number): Record<'civ' | 'thug' | 'cop', number> { const c = this.g.crime[d]; return { civ: Math.round(80 * (1 - (c / 100) * 0.45)), thug: c < 25 ? 0 : Math.round((c - 20) / 8), cop: 7 + Math.floor(c / 14) }; }
+  wanted(d: number): Record<'civ' | 'thug' | 'cop', number> { const c = this.g.crime[d]; return { civ: Math.round(140 * (1 - (c / 100) * 0.45)), thug: c < 25 ? 0 : Math.round((c - 20) / 12), cop: 6 + Math.floor(c / 20) }; }
   /** before anybody is watching: the streets start full */
   fill() {
     const g = this.g, r = g.rng; for (const i of g.city.items) if (STANDS.includes(i.kind)) { const s = g.city.spot(i.x, i.z, true), dx = s.x - i.x, dz = s.z - i.z, l = Math.hypot(dx, dz) || 1, n = this.make('vendor', i.x + (dz / l) * 1.25, i.z - (dx / l) * 1.25); n.stand = i.id; n.act = 'vendor'; n.pose = 'idle'; n.yaw = n.face = yawOf(dx, dz); n.post = [n.x, n.z]; }
@@ -44,7 +44,7 @@ export class People {
     const g = this.g; if (g.t < this.spawnAt) return; this.spawnAt = g.t + 0.35; const d = g.rng.int(4), w = this.wanted(d), have = { civ: 0, thug: 0, cop: 0 };
     for (const n of this.list) if (n.act !== 'dead' && districtOf(n.x) === d && n.kind in have) have[n.kind as 'civ']++;
     const k = (['cop', 'thug', 'civ'] as const).find(q => have[q] < w[q]); if (k) this.emerge(g.rng.pick(this.doors(d)), k);
-    if (have.cop > w.cop + 1) { const n = this.list.find(q => q.kind === 'cop' && q.act === 'walk' && !q.beat && districtOf(q.x) === d && !q.foe && q.goal !== 'home'); if (n) this.goHome(n); }
+    if (have.cop > w.cop + 2) { const n = this.list.find(q => q.kind === 'cop' && q.act === 'walk' && !q.beat && districtOf(q.x) === d && !q.foe && q.goal !== 'home' && q.goal !== 'search'); if (n) this.goHome(n); }
   }
 
   // ---------- small tools ----------
@@ -53,7 +53,7 @@ export class People {
   say(n: Npc, lines: readonly string[], p = 1) { if (this.g.t < n.talkAt || !this.g.rng.chance(p)) return; n.talkAt = this.g.t + 2.5; this.g.emit({ k: 'say', id: n.id, s: this.g.rng.pick(lines) }, n.x, n.z); }
   private isTarget(n: Npc) { return n.id === this.g.contracts.target; }
   /** how much longer a stretch of sidewalk feels to this person because of what is going on there */
-  private dread(n: Npc) { const list = this.g.stirs, k = n.temper === 'timid' ? 3 : n.temper === 'brave' || n.kind !== 'civ' ? 0.3 : n.temper === 'curious' ? 0.8 : 1.4; return (ax: number, az: number, bx: number, bz: number) => { let c = 0; for (const s of list) { if (segDist(s.x, s.z, ax, az, bx, bz) < s.r * 0.6) c += (s.kind === 'water' || s.kind === 'mess' ? 55 : 80) * k; } return c; }; }
+  private dread(n: Npc) { const list = this.g.stirs, k = n.temper === 'timid' ? 3 : n.temper === 'brave' || n.kind !== 'civ' ? 0.3 : n.temper === 'curious' ? 0.8 : 1.4; return (ax: number, az: number, bx: number, bz: number) => { let c = 0; for (const s of list) { if (s.kind !== 'noise' && segDist(s.x, s.z, ax, az, bx, bz) < s.r * 0.6) c += (s.kind === 'water' || s.kind === 'mess' ? 55 : 80) * k; } return c; }; }
   walkTo(n: Npc, x: number, z: number, goal: Npc['goal']) { n.act = 'walk'; n.pose = 'walk'; n.goal = goal; n.mate = 0; n.aim = [x, z]; n.path = this.g.city.route(n.x, n.z, x, z, this.dread(n)); for (const p of n.path) if (n.path.length > 1 && p !== n.path[n.path.length - 1]) { p[0] += this.g.rng.range(-0.35, 0.35); p[1] += this.g.rng.range(-0.35, 0.35); } }
   stand(n: Npc, secs: number, pose: Pose, at?: Pt) { n.act = 'stand'; n.pose = pose; n.until = this.g.t + secs; if (at) n.face = yawOf(at[0] - n.x, at[1] - n.z); }
   goHome(n: Npc, close = false) { const g = this.g, ds = this.doors(districtOf(n.x)), d = close ? ds.reduce((a, b) => (Math.hypot(b.x - n.x, b.z - n.z) < Math.hypot(a.x - n.x, a.z - n.z) ? b : a)) : g.rng.pick(ds); this.toDoor(n, d); }
@@ -69,21 +69,30 @@ export class People {
       if (g.crime[districtOf(n.x)] > 45 && r.chance(0.6)) { const s = c.shops.filter(q => !g.looted.has(q.id) && Math.hypot(q.x - n.x, q.z - n.z) < 45); if (s.length) { const q = r.pick(s); n.shop = q.id; return this.walkTo(n, q.x + q.nx * 0.7, q.z + q.nz * 0.7, 'loot'); } }
       let v: Npc | null = null; this.near(n.x, n.z, 22, q => { if (q.kind === 'civ' && q.act === 'walk' && !this.isTarget(q) && r.chance(0.4)) v = q; }); if (v) { n.mate = (v as Npc).id; n.goal = 'rob'; n.act = 'walk'; n.pose = 'walk'; n.until = g.t + 20; n.path = []; return; }
     }
-    const far = this.isTarget(n) ? 130 : n.kind === 'cop' ? 90 : 150, spots = c.items.filter(i => Math.abs(i.x - n.x) < far && !c.flipped.has(i.id) && (i.kind === 'bench' || i.kind === 'phone' || i.kind === 'poster' || STANDS.includes(i.kind)));
-    if (n.kind !== 'cop' && r.chance(0.55) && spots.length) { const i = r.pick(spots), s = c.spot(i.x, i.z, true); n.shop = i.id; if (Math.hypot(s.x - i.x, s.z - i.z) < 4) { this.walkTo(n, s.x, s.z, 'errand'); n.stand = i.id; return; } }
+    const far = this.isTarget(n) ? 80 : n.kind === 'cop' ? 60 : 100, spots = c.items.filter(i => Math.abs(i.x - n.x) < far && !c.flipped.has(i.id) && (i.kind === 'bench' || i.kind === 'cafe' || i.kind === 'shelter' || i.kind === 'phone' || i.kind === 'poster' || STANDS.includes(i.kind)));
+    if (n.kind !== 'cop' && r.chance(0.55) && spots.length) { const i = r.pick(spots), s = c.spot(i.x, i.z, true); n.shop = i.id; if (Math.hypot(s.x - i.x, s.z - i.z) < 4) { const seat = i.kind === 'bench' || i.kind === 'cafe', l = Math.hypot(s.x - i.x, s.z - i.z) || 1, k = 1.15 / l; this.walkTo(n, seat ? i.x + (s.x - i.x) * k : s.x, seat ? i.z + (s.z - i.z) * k : s.z, 'errand'); n.stand = i.id; return; } }
     const s = c.shops.filter(q => Math.abs(q.x - n.x) < far && districtOf(q.x) === (this.isTarget(n) ? g.contracts.district : districtOf(q.x))); const q = r.pick(s.length ? s : c.shops); n.stand = -1; this.walkTo(n, q.x + q.nx * 1.3 + r.range(-2, 2) * Math.abs(q.nz), q.z + q.nz * 1.3 + r.range(-2, 2) * Math.abs(q.nx), 'errand');
   }
   private arrive(n: Npc) {
     const g = this.g, r = g.rng;
     if (n.goal === 'home') { if (this.isTarget(n)) g.contracts.indoors(n); this.remove(n); return; }
-    if (n.goal === 'gawk' || n.goal === 'search') { this.stand(n, n.goal === 'gawk' ? r.range(6, 13) : 4, n.goal === 'gawk' ? 'gawk' : 'idle', n.lost); n.goal = 'none'; if (n.kind === 'civ') this.say(n, SAY.gawk, 0.4); return; }
+    if (n.goal === 'gawk' || n.goal === 'search') { this.stand(n, n.goal === 'gawk' ? r.range(6, 13) : 6.5, n.goal === 'gawk' ? 'gawk' : 'idle', n.lost); n.scan = g.t + 1.6; n.goal = 'none'; if (n.kind === 'civ') this.say(n, SAY.gawk, 0.4); return; }
+    if (n.goal === 'board') { const c = g.cars.list.find(q => q.id === n.shop); if (c && c.halt > g.t && !g.cars.dead(c) && Math.hypot(c.x - n.x, c.z - n.z) < 5) this.remove(n); else this.errand(n); return; }
     if (n.goal === 'grab') { this.stand(n, 3, 'loot'); n.goal = 'none'; return; }
     if (n.goal === 'loot') { if (g.looted.has(n.shop)) return this.errand(n); const s = g.city.shops[n.shop]; n.goal = 'none'; this.stand(n, 5, 'loot', [s.x, s.z]); this.say(n, SAY.loot); g.looted.add(n.shop); g.emit({ k: 'glass', x: s.x, z: s.z }, s.x, s.z); g.addCrime(s.x, 2.5); g.stir(s.x, s.z, 12, 'loot', 10, n.id); n.bag = true; n.errands = 0; return; }
     if (n.kind === 'vendor') { if (n.stand >= 0 && g.city.flipped.has(n.stand)) { this.goHome(n); return; } n.act = 'vendor'; n.pose = 'idle'; return; }
     const i = n.stand >= 0 ? g.city.items[n.stand] : null; n.goal = 'none';
-    if (i && !g.city.flipped.has(i.id)) { this.stand(n, r.range(6, 16), i.kind === 'bench' ? 'sit' : i.kind === 'news' ? 'read' : 'talk', [i.x, i.z]); if (i.kind === 'bench') { n.face += Math.PI; } return; }
+    if (i && !g.city.flipped.has(i.id)) { this.stand(n, r.range(6, 16), i.kind === 'bench' || i.kind === 'cafe' ? 'sit' : i.kind === 'shelter' ? 'idle' : i.kind === 'news' ? 'read' : 'talk', [i.x, i.z]); if (i.kind === 'bench') { n.face += Math.PI; } return; }
     if (n.beat) { this.stand(n, r.range(5, 12), 'idle'); n.face = r.range(0, Math.PI * 2); return; } // looks up and down the street
     this.stand(n, n.kind === 'cop' ? r.range(3, 9) : r.range(3, 12), n.look.item === 3 ? 'read' : r.pick<Pose>(['idle', 'idle', 'smoke', 'gawk']));
+  }
+
+  /** turns towards something for a moment, and then goes on as before */
+  glance(n: Npc, x: number, z: number, secs: number) { const g = this.g, { act, pose, until, goal, path, aim, face } = n; if (!OPEN.has(act) || n.heard > g.t) return; n.heard = g.t + secs + 1.5; this.stand(n, secs, 'idle', [x, z]); n.scan = n.until + 1; const mark = n.until; g.later(secs - 0.1, () => { if (n.act === 'stand' && n.until === mark) Object.assign(n, { act, pose, until: Math.max(until, g.t + 0.5), goal, path, aim, face }); }); }
+  /** a noise: the two nearest policemen come to see what it was, the others turn their heads, and so do some passers-by */
+  hear(x: number, z: number, r: number) {
+    const g = this.g, cops: [number, Npc][] = []; this.near(x, z, r, (n, d) => { if (!OPEN.has(n.act) || n.trip > g.t) return; if (n.kind === 'cop' && !n.foe) cops.push([d, n]); else if (n.kind === 'civ' && d < r * 0.4 && g.rng.chance(0.4)) this.glance(n, x, z, 1.2); });
+    cops.sort((a, b) => a[0] - b[0]).forEach(([, n], k) => { if (k < 2) { n.heard = g.t + 8; this.say(n, SAY.heard); this.stand(n, 0.9, 'idle', [x, z]); n.scan = n.until + 1; const mark = n.until; g.later(0.8, () => { if (n.act === 'stand' && n.until === mark) this.look(n, x, z, 'search'); }); } else this.glance(n, x, z, 2.5); }); g.boss.hear(x, z, r); return cops.length;
   }
 
   // ---------- trouble ----------
@@ -137,7 +146,7 @@ export class People {
     for (const p of g.city.nodes) { const dx = p[0] - n.x, dz = p[1] - n.z, d = Math.hypot(dx, dz); if (d < 14 || d > far + 40) continue; const v = ((dx * ax + dz * az) / (d * l)) * 60 - Math.abs(d - far) * 0.7 + r.range(0, 22) + Math.min(0, Math.hypot(p[0] - x, p[1] - z) - 30); if (v > s) { s = v; best = p; } }
     if (!best) return; this.walkTo(n, best[0], best[1], 'none'); n.act = 'flee'; n.pose = 'run'; n.until = g.t + 25;
   }
-  fight(n: Npc, foe: number, secs: number) { if (n.act === 'dead' || n.act === 'down') return; n.act = 'fight'; n.pose = 'run'; n.foe = foe; n.until = this.g.t + secs; n.seenAt = this.g.t; n.path = []; n.mate = 0; }
+  fight(n: Npc, foe: number, secs: number) { const at = this.g.who(foe); if (at) n.face = yawOf(at.x - n.x, at.z - n.z); if (n.act === 'dead' || n.act === 'down') return; n.act = 'fight'; n.pose = 'run'; n.foe = foe; n.until = this.g.t + secs; n.seenAt = this.g.t; n.path = []; n.mate = 0; }
   knock(n: Npc, dmg: number, by: number) {
     const g = this.g; if (n.act === 'dead' || n.act === 'down') return; n.hp -= dmg; g.emit({ k: 'hit', x: n.x, z: n.z }, n.x, n.z);
     if (n.hp <= 0) { n.act = 'down'; n.pose = 'down'; n.until = g.t + g.rng.range(9, 16); n.foe = 0; g.stir(n.x, n.z, 14, 'body', 8, by); return; }
@@ -148,7 +157,7 @@ export class People {
   // ---------- every tick ----------
   step() {
     const g = this.g; this.populate(); this.index();
-    for (const n of [...this.list]) { this.one(n); if (n.hist.length >= 36) n.hist.splice(0, 2); n.hist.push(n.x, n.z); n.yaw += clamp(angleTo(n.yaw, n.face), -TICK * 9, TICK * 9); }
+    for (const n of [...this.list]) { this.one(n); if (n.hist.length >= 36) n.hist.splice(0, 2); n.hist.push(n.x, n.z); const turn = n.kind === 'cop' && n.act === 'stand' && n.heard < g.t ? 2.6 : 9; n.yaw += clamp(angleTo(n.yaw, n.face), -TICK * turn, TICK * turn); }
     if (g.tick % 15 === 0) this.meet();
   }
   /** strangers stop for a word, quarrel, or walk on */
@@ -166,7 +175,7 @@ export class People {
       case 'dead': if (t > n.until) this.remove(n); return;
       case 'down': if (t > n.until) { n.hp = 55; const p = g.nearestPlayer(n.x, n.z); if (p) this.flee(n, p.c.x, p.c.z, 40); if (n.act === 'down') this.errand(n); } return;
       case 'vendor': if (r.chance(TICK / 25)) this.say(n, SAY.sell); return;
-      case 'stand': { const m = n.mate ? this.byId.get(n.mate) : null; if (m && OPEN.has(m.act)) n.face = yawOf(m.x - n.x, m.z - n.z); if (t > n.until) { n.mate = 0; if (n.goal === 'rob') n.goal = 'none'; this.errand(n); } return; }
+      case 'stand': { if (n.kind === 'cop' && n.pose === 'idle' && t > n.scan) { n.scan = t + r.range(2.2, 4.2); n.face = r.int(4) * (Math.PI / 2) + r.range(-0.3, 0.3); } const m = n.mate ? this.byId.get(n.mate) : null; if (m && OPEN.has(m.act)) n.face = yawOf(m.x - n.x, m.z - n.z); if (t > n.until) { n.mate = 0; if (n.goal === 'rob') n.goal = 'none'; this.errand(n); } return; }
       case 'follow': { const p = g.players.get(n.foe); if (!p || t > n.until || p.mode !== 'walk') { n.foe = 0; return this.errand(n); } const d = Math.hypot(p.c.x - n.x, p.c.z - n.z); if (d < 1.8) { n.pose = 'idle'; n.face = yawOf(p.c.x - n.x, p.c.z - n.z); return; } this.chase(n, p.c.x, p.c.z, d > 6 ? 3.6 : 2.2); return; }
       case 'fight': return this.brawl(n);
       case 'guard': return;
@@ -181,9 +190,10 @@ export class People {
   /** follows the path; true when there */
   along(n: Npc, v: number) {
     if (!n.path.length) return true; const [x, z] = n.path[0], dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz), last = n.path.length === 1; if (d < (last ? 0.25 : 0.7)) { n.path.shift(); n.stuck = 0; return !n.path.length; }
-    if (!last && this.waits(n, x, z)) { n.pose = 'idle'; n.face = yawOf(dx, dz); return false; }
-    n.pose = v > 2.6 ? 'run' : 'walk'; const indoors = last && n.goal === 'home', got = this.go(n, dx / d, dz / d, Math.min(v * TICK, d), indoors); if (got < v * TICK * 0.3) { n.stuck += TICK; if (n.stuck > 1.2) { n.stuck = 0; if (last && !indoors) { n.path.shift(); return !n.path.length; } if (this.g.rng.chance(0.6)) { const k = this.g.rng.chance(0.5) ? 3.2 : -3.2, ax = n.x - (dz / d) * k, az = n.z + (dx / d) * k; n.path.unshift([ax, az], [ax + (dx / d) * 3, az + (dz / d) * 3]); return false; } // round whatever it is
-      const s = this.g.city.spot(n.x, n.z); n.path.unshift([s.x + this.g.rng.range(-0.6, 0.6), s.z + this.g.rng.range(-0.6, 0.6)]); if (n.path.length > 25) { n.path = []; return true; } } } else n.stuck = Math.max(0, n.stuck - TICK);
+    if (!last && this.waits(n, x, z)) { n.pose = 'idle'; n.face = yawOf(dx, dz); n.bestAt = this.g.t; return false; }
+    if (d < n.best - 0.4 || d > n.best + 3) { n.best = d; n.bestAt = this.g.t; } else if (this.g.t - n.bestAt > 3.5) { n.bestAt = this.g.t; n.best = 1e9; n.stuck = 2; }
+    n.pose = v > 2.6 ? 'run' : 'walk'; const indoors = last && n.goal === 'home', got = this.go(n, dx / d, dz / d, Math.min(v * TICK, d), indoors); if (got < v * TICK * 0.3 || n.stuck >= 2) { n.stuck += TICK; if (n.stuck > 1.2) { n.stuck = 0; if (last && !indoors) { n.path.shift(); return !n.path.length; } if (this.g.rng.chance(0.6)) { const k = this.g.rng.chance(0.5) ? 3.2 : -3.2, ax = n.x - (dz / d) * k, az = n.z + (dx / d) * k; n.path.unshift([ax, az], [ax + (dx / d) * 3, az + (dz / d) * 3]); return false; } // round whatever it is
+      const s = this.g.city.spot(n.x, n.z); n.path.unshift([s.x + this.g.rng.range(-0.6, 0.6), s.z + this.g.rng.range(-0.6, 0.6)]); if (n.path.length > 25) { n.path = []; if (n.goal !== 'home') return true; this.goHome(n, true); return false; } } } else n.stuck = Math.max(0, n.stuck - TICK);
     return false;
   }
   /** at the curb while a car is coming */

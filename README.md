@@ -33,9 +33,11 @@ Everybody opens the address it prints, in Chrome or Edge. Talk out loud or on a 
   - *Wreck the car*: six bullets, fists, a stand or a burning barrel dropped onto it. The card shows how much is left. It burns, blows up, and he goes on by foot to a house some streets away. If he gets there, he is gone.
   - *The bodyguards* warn whoever comes within a few steps, then chase them off, but never far, and one always stays. A scene or a fight nearby draws two. $60 makes one look away for twenty seconds.
   - *The boss himself* stops for a word now and then, and runs when scared.
+- **From the roofs** hardly anybody can be made out. Pitched roofs, awnings, big umbrellas, treetops, canvas over the alleys and passages between houses hide the street, it drizzles, and people outside the light are only shapes. Cloth hides, but does not stop a bullet, so an associate can talk a shot through an awning. Walls, roofs and vehicles do stop it.
+- **Vehicles**: sedans, taxis, roadsters, vans, trucks, police and double-decker buses. A bus pulls in at every stop, hides a stretch of sidewalk from one side, and lets people off and on.
 - **Cars** are solid. They stop for people, honk, and turn round if you stay. They turn off when there is enough trouble ahead. They can be smashed, shot and blown up, and they hurt if you jump out in front of them.
 - **Crime** is counted for each of the four districts. It rises with every contract, shot and fight, and brings fewer civilians, more thugs, looters and police.
-- **After a shot** the street runs, and police are on that roof half a minute later. Take a zipline (yellow) or the stairs.
+- **After a shot** the street runs, and police are on that roof half a minute later. Take the stairs and run: a sniper is faster than anybody on the street and keeps it up for longer.
 - **Hitting the wrong person** costs more than the failure: 40 seconds off the clock, 7 seconds without a shot, a scope that shakes, police on your roof in 14 seconds, and for 75 seconds they follow you to every roof you flee to. Shooting a policeman or a teammate costs the same, without the failure.
 - **The ledge** around every roof can be stood on. From there you see straight down the wall.
 
@@ -49,19 +51,23 @@ Everybody opens the address it prints, in Chrome or Edge. Talk out loud or on a 
 
 Bother a target too often and they bolt indoors, then come out somewhere else.
 
-**Police** are corrupt. They stand on street corners, walk their beats and drive patrol cars, and beat people for nothing. The screen says when they can see you. For something small, such as a scene or a kicked bin, they warn you once. For a shove, a punch or a flipped stand they come running, four at a time.
+**Police** are corrupt. They stand on street corners, walk their beats and drive patrol cars, and beat people for nothing. They see what is in front of them: the fan on the ground shows where each one looks and how far off they would notice *you* right now, and turns red when they do. Under a lamp that is about 28 m, in the dark 8, and crouching takes off almost half. A tall van or a bus blocks it.
+
+**Noise:** Q whistles, F throws a bottle where you look. The nearest two policemen go to see what it was and the others turn their heads, so make a noise, duck behind something and go round. Running feet are heard too. A click behind a policeman or bodyguard who has not seen you puts him out cold for half a minute.
+
+If they do catch you at it: For something small, such as a scene or a kicked bin, they warn you once. For a shove, a punch or a flipped stand they come running, four at a time.
 
 **Trouble** turns heads, and then people run, gawk, shout for the police or join in. Fear spreads from one to the next, which is a way to move a crowd. It also pulls policemen off their corners.
 
-**Getting away:** alleys cut through the blocks and run behind the outer ones. Crouch behind bins, crates, cars and stands. Pull down a scaffold or flip something, and whoever is after you falls over it. Climb into a dumpster while nobody is looking. Or get out of sight and *walk* in a crowd, or pay them.
+**Getting away:** alleys cut through every block and run behind the outer ones. Crouch behind bins, crates, cars and stands. Pull down a scaffold or flip something, and whoever is after you falls over it. Climb into a dumpster while nobody is looking. Or get out of sight and *walk* in a crowd, or pay them.
 
 ## Keys
 
 | | |
 |---|---|
 | Everyone | WASD, Shift run, C crouch, M map, Enter chat, H keys, Esc menu |
-| Associate | hold E (or the right mouse button) for the action wheel, flick the mouse, let go. Tap E to talk or use. Click punch, C duck, V camera |
-| Sniper | right mouse or Q scope, wheel zoom, click shoot, Shift hold breath, E zipline or stairs |
+| Associate | hold E (or the right mouse button) for the action wheel, flick the mouse, let go. Tap E to talk or use. Click punch, C duck, Q whistle, F throw, V camera |
+| Sniper | right mouse or Q scope, wheel zoom, click shoot, Shift hold breath, Shift sprint, E stairs |
 
 ## What stays on your network
 

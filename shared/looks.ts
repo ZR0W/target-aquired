@@ -16,6 +16,7 @@ export function dress(r: Rng, kind: Kind = 'civ', tint = 0): Outfit {
   const woman = r.chance(0.45) ? 1 : 0, o: Outfit = { woman, coat: woman ? r.pick([0, 1, 2, 2, 3]) : r.pick([0, 0, 1, 1, 3]), coatC: r.pick(common), legsC: r.pick(common), hat: 0, hatC: r.pick(common), face: 0, hair: r.int(HAIR.length), item: 0, skin: r.int(SKIN.length), tall: Math.round(r.range(woman ? 88 : 94, woman ? 100 : 108)) };
   o.hat = r.chance(0.3) ? 0 : woman ? r.pick([5, 5, 6, 4, 1]) : r.pick([1, 1, 2, 3, 3, 4, 8]); if (woman && o.coat === 2) o.legsC = o.coatC;
   o.face = woman ? (r.chance(0.2) ? 3 : 0) : r.pick([0, 0, 1, 1, 2, 3]); o.item = r.chance(0.5) ? 0 : woman ? r.pick([2, 4, 4, 5, 6, 7]) : r.pick([1, 1, 2, 3, 4, 6, 7, 8]);
+  if (r.chance(0.2)) o.item = 2; // it drizzles
   if (kind === 'cop') Object.assign(o, { woman: 0, coat: 0, coatC: 6, legsC: 6, hat: 7, hatC: 6, item: 9, tall: 106 });
   if (kind === 'guard') Object.assign(o, { woman: 0, coat: 0, coatC: 6, legsC: 6, hat: 2, hatC: 6, face: 3, item: 0, tall: 112 });
   if (kind === 'thug') Object.assign(o, { woman: 0, coat: r.pick([0, 3]), coatC: r.pick([5, 4, 6]), hat: r.pick([3, 4]), item: 0 });
@@ -30,7 +31,7 @@ export function lines(o: Outfit): string[] {
     `${o.woman ? 'Woman' : 'Man'}${o.face ? ` with ${o.face === 1 || o.face === 2 ? 'a ' : ''}${FACES[o.face]}` : ''}`,
     o.coat === 2 ? `${c(o.coatC)} dress` : `${c(o.coatC)} ${COATS[o.coat]}, ${c(o.legsC)} ${o.woman ? 'slacks' : 'trousers'}`,
     o.hat ? `${c(o.hatC)} ${HATS[o.hat]}` : `no hat, ${HAIR[o.hair][0]} hair`,
-    o.item === 0 ? 'hands free' : o.item === 5 ? 'pushing a baby carriage' : `carrying ${/^[aeiou]/.test(ITEMS[o.item]) ? 'an' : 'a'} ${ITEMS[o.item]}`,
+    o.item === 0 ? 'hands free' : o.item === 5 ? 'pushing a baby carriage' : o.item === 2 ? 'under an open umbrella' : `carrying ${/^[aeiou]/.test(ITEMS[o.item]) ? 'an' : 'a'} ${ITEMS[o.item]}`,
   ];
 }
 export const describe = (o: Outfit) => lines(o).join(', ');

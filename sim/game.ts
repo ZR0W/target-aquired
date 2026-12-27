@@ -51,7 +51,7 @@ export class Game {
 
   // ---------- what a player gets to see ----------
   view(p: Player): { head: SnapHead; ents: EntView[] } {
-    const c = p.c, up = p.role === 'sniper', far = up ? 1e9 : 150, ents: EntView[] = [], r2 = (v: number) => Math.round(v * 1000) / 1000;
+    const c = p.c, up = p.role === 'sniper', far = up ? 1e9 : 125, ents: EntView[] = [], r2 = (v: number) => Math.round(v * 1000) / 1000;
     for (const n of this.people.list) if (Math.hypot(n.x - c.x, n.z - c.z) < far) ents.push({ id: n.id, x: n.x, y: 0, z: n.z, yaw: n.yaw, pose: POSE[n.pose] });
     for (const q of this.players.values()) if (q !== p && q.mode !== 'stairs' && q.mode !== 'hide' && Math.hypot(q.c.x - c.x, q.c.z - c.z) < far) ents.push({ id: q.id, x: q.c.x, y: q.c.y, z: q.c.z, yaw: q.c.yaw, pose: POSE[q.pose] });
     const me: Me = { x: r2(c.x), y: r2(c.y), z: r2(c.z), ack: p.ack, hp: Math.max(0, Math.round(p.hp)), stam: r2(c.stam), tired: c.tired, cash: p.cash, wanted: r2(Math.max(0, p.wanted / 9)), chased: p.wanted > 0, hidden: this.police.hidden(p), watched: p.watched, cover: p.cover, heat: Math.ceil(Math.max(0, p.heat - this.t)), mode: p.mode, modeLeft: p.mode === 'walk' ? 0 : r2(p.until - this.t), roof: c.roof, raid: p.raid ? Math.ceil(p.raid - this.t) : 0, raids: p.raid > 0, reload: r2(Math.max(0, p.ready - this.t)), held: false, run: this.pace.run, tire: this.pace.tire, sway: (this.has('steady') ? 0.5 : 1) * (p.heat > this.t ? 2.2 : 1) };
